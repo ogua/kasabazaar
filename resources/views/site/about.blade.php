@@ -13,12 +13,12 @@ $photos = [
     'usTeam' => 'images/team/us-warehouse-team.jpg',
 ];
 $journey = [
-    ['step' => '01', 'title' => 'Collected in the USA', 'photo' => 'pickup', 'text' => 'Our uniformed crew picks up from homes and businesses across seven states, or you drop off at our US facility.', 'alt' => 'A KASAROSE LOGISTICS courier collecting a parcel from a home in the United States'],
+    ['step' => '01', 'title' => 'Pickup in the USA', 'photo' => 'pickup', 'text' => 'Our uniformed crew picks up from homes and businesses across seven states, or you drop off at our US facility.', 'alt' => 'A KASAROSE LOGISTICS courier collecting a parcel from a home in the United States'],
     ['step' => '02', 'title' => 'Scanned &amp; shipped', 'photo' => 'warehouse', 'text' => 'Every box is checked, labelled and scanned at the warehouse, then flown or shipped to Ghana by air or sea.', 'alt' => 'KASAROSE LOGISTICS warehouse staff scanning and loading labelled boxes'],
     ['step' => '03', 'title' => 'Delivered in Ghana', 'photo' => 'delivery', 'text' => 'Our Ghana team brings it to the recipient\'s door and gets a signature on handover &mdash; no port queues.', 'alt' => 'A KASAROSE LOGISTICS courier handing a parcel to a customer at her gate in Ghana'],
 ];
 $stats = [
-    ['value' => 7, 'label' => 'US states we collect from'],
+    ['value' => 7, 'label' => 'US states we pickup from'],
     ['value' => 2, 'label' => 'Countries, one door-to-door service'],
     ['value' => 4, 'label' => 'Core shipping services'],
     ['value' => count($groupCompanies), 'label' => 'Companies in the group'],
@@ -185,13 +185,13 @@ $states = array_values(array_diff(array_keys(config('website.service_states', []
             <div class="col-lg-5">
                <span class="sub-title2 fadeInUp single">Where We Operate</span>
                <h2 class="sec-title">Operating States &amp; Destinations</h2>
-               <p class="lead mb-0">We collect from several states across the United States and ship to Ghana and
+               <p class="lead mb-0">We pickup from several states across the United States and ship to Ghana and
                   anywhere in the USA.</p>
             </div>
             <div class="col-lg-7">
                <div class="ksr-coverage__grid">
                   <div class="ksr-coverage__card">
-                     <h3 class="display-6"><i class="fa-solid fa-map-location-dot" aria-hidden="true"></i> We collect from</h3>
+                     <h3 class="display-6"><i class="fa-solid fa-map-location-dot" aria-hidden="true"></i> We pickup from</h3>
                      <ul class="ksr-chips">
                         @foreach ($states as $state)
                         <li>{{ $state }}</li>
@@ -202,7 +202,7 @@ $states = array_values(array_diff(array_keys(config('website.service_states', []
                      <h3 class="display-6 text-white"><i class="fa-solid fa-globe" aria-hidden="true"></i> We deliver to</h3>
                      <ul class="ksr-chips">
                         <li>Anywhere in Ghana</li>
-                        <li>Any state in the USA</li>
+                        {{-- <li>Any state in the USA</li> --}}
                      </ul>
                   </div>
                </div>

@@ -14,3 +14,28 @@ contract: date, expiry
 
 accountant calculate n input their return 
 in the first 6month or 1yrs
+
+
+Thanks Giving Day
+---------------------
+
+After 30days the system checks the arrears of payment that has not been fully paid.
+then add 1.5% penalty automatically to their arrears.
+
+you can also track the original payments from the penalties to know 
+the total maount received from the original payment and their penalties.
+
+
+after 20 send sms/email  notification to clients stating their due payment 
+and a possible penalty at 1.5% whe they fail to make full payment.
+
+
+Vat / Tax
+
+Remove money from website.
+Our teams must be there.
+
+About us - company-
+
+
+Put video awared on the website
