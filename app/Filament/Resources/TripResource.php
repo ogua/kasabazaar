@@ -99,7 +99,8 @@ class TripResource extends Resource
     {
         return $table
             ->columns([
-                Tables\Columns\TextColumn::make('trip_number')
+                Tables\Columns\TextColumn::make('trip_reference')
+                    ->label('Trip number')
                     ->searchable()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('vehicle.registration_number')

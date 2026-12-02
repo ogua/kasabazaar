@@ -122,27 +122,21 @@ class InvestorsPageTest extends TestCase
             ->assertDontSee('Billed shipment value in US dollars');
     }
 
-    public function test_the_homepage_shows_the_growth_charts_and_links_to_the_investors_page(): void
+    public function test_the_homepage_shows_client_charts_and_no_revenue(): void
     {
-        $this->shipment(now()->toDateString(), 1500);
-
-        $this->get('/')
-            ->assertOk()
-            ->assertSeeInOrder(['Our Growth', 'id="clients-chart"', 'id="revenue-chart"', 'See Investor Figures'], false)
-            ->assertSee(route('investors'), false)
-            ->assertSee(asset('site/css/investors.css'), false)
-            ->assertSee(asset('site/js/charts.js'), false);
-    }
-
-    public function test_the_homepage_respects_the_hidden_revenue_setting(): void
-    {
-        config(['website.investors.show_revenue_figures' => false]);
+        config(['website.investors.show_revenue_figures' => true]);
+        $this->client(now()->toDateString());
         $this->shipment(now()->toDateString(), 123_456);
 
         $this->get('/')
             ->assertOk()
-            ->assertSee('id="revenue-chart"', false)
-            ->assertDontSee('$123,456');
+            ->assertSeeInOrder(['Our Growth', 'US states served', 'id="clients-chart"', 'id="new-clients-chart"'], false)
+            ->assertDontSee('revenue')
+            ->assertDontSee('Revenue')
+            ->assertDontSee('best month')
+            ->assertDontSee('$123')
+            ->assertSee(asset('site/css/investors.css'), false)
+            ->assertSee(asset('site/js/charts.js'), false);
     }
 
     public function test_the_homepage_still_renders_when_the_figures_cannot_be_loaded(): void
@@ -152,7 +146,7 @@ class InvestorsPageTest extends TestCase
         $this->get('/')
             ->assertOk()
             ->assertSee('id="clients-chart"', false)
-            ->assertSee('id="revenue-chart"', false);
+            ->assertSee('id="new-clients-chart"', false);
     }
 
     public function test_the_page_is_linked_from_the_footer_and_listed_in_the_sitemap(): void

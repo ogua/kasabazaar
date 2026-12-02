@@ -126,6 +126,20 @@ class ShippingInvoiceTest extends TestCase
             ->assertDontSee('Insurance declined');
     }
 
+    public function test_the_invoice_shows_the_late_fee_and_links_to_tracking_and_the_market(): void
+    {
+        $market = collect(config('group.companies'))->firstWhere('key', 'kasarose-market');
+
+        $this->get(route('shipping-invoice', $this->shipment->id))
+            ->assertOk()
+            ->assertSeeInOrder([
+                'Late payment', 'A 1.5% late fee applies to any remaining balance after 30 days.',
+                'href="'.e($this->shipment->publicTrackingUrl()).'"', 'Tap or click here to track your shipment',
+                'href="'.$market['url'].'"', 'Shop Ghana.<br>We&rsquo;ll deliver it to you', 'Click here to visit KASAROSE MARKET',
+                'Insurance declined',
+            ], false);
+    }
+
     public function test_the_invoice_renders_as_a_pdf(): void
     {
         $pdf = InvoiceService::generatePdf($this->shipment);

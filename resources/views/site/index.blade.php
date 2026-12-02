@@ -268,17 +268,17 @@ $heroSlides = config('website.hero_slides') ?? [];
    </section>
    <!-- About Section End -->
 
-   <!-- Growth Section Start: live figures, the same block as /investors -->
+   <!-- Growth Section Start: client figures only -->
    <section class="ksr-home-growth sec-padding bg-shade" aria-labelledby="home-growth-title">
       <div class="container">
          <div class="sec-intro mx-auto text-center mb-5">
             <span class="sub-title2">Our Growth</span>
             <h2 class="sec-title" id="home-growth-title">More families and businesses ship with us every month.</h2>
-            <p>Live figures from the system we run the business on &mdash; clients served and revenue, month by month.</p>
+            <p>See how our community of senders between the USA and Ghana has grown, month by month.</p>
          </div>
-         @include('site.partials.growth-charts', ['metrics' => $metrics, 'showRevenue' => $showRevenue])
+         @include('site.partials.growth-charts', ['metrics' => $metrics, 'clientsOnly' => true])
          <div class="text-center">
-            <a href="{{ route('investors') }}" class="btn btn-primary">See Investor Figures <i class="fa fa-arrow-right"></i><span></span></a>
+            <a href="{{ route('quote') }}" class="btn btn-primary">Ship With Us <i class="fa fa-arrow-right"></i><span></span></a>
          </div>
       </div>
    </section>

@@ -21,7 +21,7 @@
                 @forelse($recentTrips as $trip)
                     <div class="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
                         <div>
-                            <div class="font-medium">{{ $trip->trip_number }}</div>
+                            <div class="font-medium">{{ $trip->trip_reference }}</div>
                             <div class="text-sm text-gray-500">
                                 {{ $trip->vehicle?->registration_number ?? 'N/A' }} - {{ $trip->driver?->name ?? 'N/A' }}
                             </div>

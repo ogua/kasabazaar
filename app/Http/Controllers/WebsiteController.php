@@ -116,13 +116,12 @@ class WebsiteController extends Controller
     }
 
     /**
-     * The homepage, with the "Our Growth" figures and charts from the investors page.
+     * The homepage, with the client-only version of the investors page's growth charts.
      */
     public function home(PublicInvestorMetrics $metrics): View
     {
         return view('site.index', [
             'metrics' => $metrics->summary(),
-            'showRevenue' => (bool) config('website.investors.show_revenue_figures', true),
         ]);
     }
 

@@ -175,8 +175,11 @@ class ClientResource extends Resource
                     ->searchable(),
                 Tables\Columns\TextColumn::make('countrystatecity')
                     ->label('Country')
-                    ->state(fn($record) => "{$record->mcountry?->name}, {$record->mstate?->name}, {$record->mcity?->name}")
-                    ->searchable(),
+                    ->state(fn($record) => collect([$record->mcountry?->name, $record->mstate?->name, $record->mcity?->name])->filter()->implode(', '))
+                    ->searchable(query: fn (Builder $query, string $search): Builder => $query
+                        ->whereRelation('mcountry', 'name', 'like', "%{$search}%")
+                        ->orWhereRelation('mstate', 'name', 'like', "%{$search}%")
+                        ->orWhereRelation('mcity', 'name', 'like', "%{$search}%")),
                 Tables\Columns\TextColumn::make('created_at')
                     ->dateTime()
                     ->sortable()

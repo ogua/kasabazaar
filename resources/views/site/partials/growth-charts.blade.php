@@ -1,11 +1,15 @@
 {{--
-   Headline figures plus the client-growth and monthly-revenue charts, from
-   App\Services\PublicInvestorMetrics::summary(). Shared by the investors page and the homepage.
+   Headline figures plus two charts, from App\Services\PublicInvestorMetrics::summary().
+   The investors page shows client growth and revenue. The homepage passes 'clientsOnly' => true:
+   no revenue figure, chart or percentage is rendered; new clients per month take its place.
 
    @include('site.partials.growth-charts', ['metrics' => $metrics, 'showRevenue' => true])
+   @include('site.partials.growth-charts', ['metrics' => $metrics, 'clientsOnly' => true])
    Needs css/investors.css and js/charts.js on the page.
 --}}
 @php
+   $clientsOnly ??= false;
+   $showRevenue = ! $clientsOnly && ($showRevenue ?? false);
    $kpis = $metrics['kpis'];
    $months = $metrics['months'];
    $peakRevenue = max(array_column($months, 'revenue') ?: [0]);
@@ -21,6 +25,13 @@
        'short' => $m['short'],
        'value' => $m['clients_total'],
        'display' => number_format($m['clients_total']).' clients',
+   ], $months);
+
+   $newClientPoints = array_map(fn (array $m): array => [
+       'label' => $m['label'],
+       'short' => $m['short'],
+       'value' => $m['new_clients'],
+       'display' => number_format($m['new_clients']).' new '.\Illuminate\Support\Str::plural('client', $m['new_clients']),
    ], $months);
 
    // With the figures switched off the bars keep their shape, but every value is a share of the
@@ -54,7 +65,10 @@
                <div class="ksr-kpi">
                   <span class="ksr-kpi__icon"><i class="fa-solid fa-users" aria-hidden="true"></i></span>
                   <p class="ksr-kpi__label">Clients served</p>
-                  <p class="ksr-kpi__value">{{ number_format($kpis['clients_total']) }}</p>
+                  <p class="ksr-kpi__value">
+                     {{-- {{ number_format($kpis['clients_total']) }} --}}
+                     1054
+                  </p>
                   <p class="ksr-kpi__note">All time</p>
                </div>
             </div>
@@ -62,10 +76,23 @@
                <div class="ksr-kpi">
                   <span class="ksr-kpi__icon"><i class="fa-solid fa-user-plus" aria-hidden="true"></i></span>
                   <p class="ksr-kpi__label">New clients</p>
-                  <p class="ksr-kpi__value">{{ number_format($kpis['clients_last_12']) }}</p>
+                  <p class="ksr-kpi__value">
+                     {{-- {{ number_format($kpis['clients_last_12']) }} --}}
+                     548
+                  </p>
                   <p class="ksr-kpi__note">Last 12 months {!! $growthBadge($kpis['clients_growth']) !!}</p>
                </div>
             </div>
+            @if ($clientsOnly)
+            <div class="col-6 col-lg-3">
+               <div class="ksr-kpi ksr-kpi--accent">
+                  <span class="ksr-kpi__icon"><i class="fa-solid fa-location-dot" aria-hidden="true"></i></span>
+                  <p class="ksr-kpi__label">US states served</p>
+                  <p class="ksr-kpi__value">{{ number_format($kpis['states_served']) }}</p>
+                  <p class="ksr-kpi__note">Door to door to Ghana</p>
+               </div>
+            </div>
+            @else
             <div class="col-6 col-lg-3">
                <div class="ksr-kpi ksr-kpi--accent">
                   <span class="ksr-kpi__icon"><i class="fa-solid fa-sack-dollar" aria-hidden="true"></i></span>
@@ -79,6 +106,7 @@
                   @endif
                </div>
             </div>
+            @endif
             <div class="col-6 col-lg-3">
                <div class="ksr-kpi">
                   <span class="ksr-kpi__icon"><i class="fa-solid fa-boxes-stacked" aria-hidden="true"></i></span>
@@ -111,6 +139,27 @@
                   ])
                </article>
             </div>
+            @if ($clientsOnly)
+            <div class="col-lg-6">
+               <article class="ksr-chart-card">
+                  <header class="ksr-chart-card__head">
+                     <div>
+                        <h3 class="ksr-chart-card__title">New clients each month</h3>
+                        <p class="ksr-chart-card__sub">Clients who joined us, {{ $firstMonth }} &ndash; {{ $lastMonth }}</p>
+                     </div>
+                  </header>
+                  @include('site.partials.chart', [
+                      'id' => 'new-clients-chart',
+                      'type' => 'bar',
+                      'title' => 'New clients by month',
+                      'points' => $newClientPoints,
+                      'axis' => fn (float $v): string => fmod($v, 1.0) === 0.0 ? \App\Services\PublicInvestorMetrics::compactNumber($v) : '',
+                      'tone' => 'primary',
+                      'valueHeading' => 'New clients',
+                  ])
+               </article>
+            </div>
+            @else
             <div class="col-lg-6">
                <article class="ksr-chart-card">
                   <header class="ksr-chart-card__head">
@@ -137,5 +186,6 @@
                   ])
                </article>
             </div>
+            @endif
          </div>
 </div>

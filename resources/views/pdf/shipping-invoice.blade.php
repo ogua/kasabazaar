@@ -7,6 +7,8 @@
         : null;
 
     $logo = $embed('images/kasarose-logo.png');
+    $market = collect(config('group.companies'))->firstWhere('key', 'kasarose-market');
+    $marketCart = $embed('site/'.$market['symbol']);
     $signature = $embed('images/shipping-signature.png');
 
     $total = (float) $shipping->total;
@@ -312,7 +314,7 @@
             font-weight: bold;
             color: #003151;
             text-transform: uppercase;
-            margin-bottom: 10pt;
+            margin-bottom: 6pt;
         }
 
         .method-name {
@@ -328,6 +330,20 @@
             margin-bottom: 3pt;
         }
 
+        .late-payment {
+            border-top: 0.75pt solid #d1d5db;
+            margin-top: 5pt;
+            padding-top: 6pt;
+        }
+
+        .late-payment .method-name {
+            color: #003151;
+        }
+
+        .late-payment .method-line {
+            margin-bottom: 0;
+        }
+
         .track-box {
             display: block;
             text-decoration: none;
@@ -335,16 +351,16 @@
             background: #fdf2f6;
             border: 1pt solid #A0043C;
             border-radius: 7pt;
-            padding: 7pt;
-            margin-top: 10pt;
+            padding: 5pt;
+            margin-top: 8pt;
             page-break-inside: avoid;
         }
 
         .track-label {
-            font-size: 8pt;
+            font-size: 9.5pt;
             font-weight: bold;
             color: #003151;
-            text-transform: uppercase;
+            text-decoration: underline;
         }
 
         .track-number {
@@ -354,10 +370,57 @@
             margin-top: 3pt;
         }
 
-        .signature {
-            width: 52%;
-            margin-top: 10pt;
+        .sign-off {
+            margin-top: 7pt;
             page-break-inside: avoid;
+        }
+
+        .sign-off td {
+            vertical-align: middle;
+        }
+
+        .signature {
+            width: 47%;
+        }
+
+        .market-box {
+            display: block;
+            text-decoration: none;
+            background: #fff;
+            border: 1pt solid #003151;
+            border-radius: 7pt;
+            padding: 5pt 11pt 5pt 76pt;
+            position: relative;
+        }
+
+        .market-cart {
+            position: absolute;
+            top: 17pt;
+            left: 11pt;
+            width: 54pt;
+        }
+
+        .market-name {
+            font-size: 10.5pt;
+            font-weight: bold;
+            color: #003151;
+        }
+
+        .market-text {
+            font-size: 7.5pt;
+            color: #6b7280;
+            line-height: 1.15;
+            margin: 0 0 4pt;
+        }
+
+        .market-button {
+            background: #A0043C;
+            border-radius: 4pt;
+            color: #fff;
+            font-size: 8pt;
+            font-weight: bold;
+            text-align: center;
+            padding: 4pt 6pt;
         }
 
         .signature-image {
@@ -382,8 +445,8 @@
 
         .insurance-box {
             border-radius: 7pt;
-            padding: 7pt 11pt;
-            margin-top: 8pt;
+            padding: 5pt 11pt;
+            margin-top: 7pt;
             page-break-inside: avoid;
         }
 
@@ -398,10 +461,10 @@
         }
 
         .insurance-title {
-            font-size: 9pt;
+            font-size: 7pt;
             font-weight: bold;
             text-transform: uppercase;
-            margin-bottom: 4pt;
+            margin-bottom: 2pt;
         }
 
         .declined .insurance-title {
@@ -413,9 +476,9 @@
         }
 
         .insurance-box p {
-            font-size: 7.5pt;
+            font-size: 6pt;
             color: #374151;
-            margin-bottom: 2pt;
+            margin-bottom: 1pt;
         }
 
         .thanks {
@@ -476,17 +539,17 @@
                 .cards,
                 .cards tbody,
                 .cards tr,
-                .cards td {
+                .cards td,
+                .sign-off,
+                .sign-off > tbody,
+                .sign-off > tbody > tr,
+                .sign-off > tbody > tr > td {
                     display: block;
                     width: 100% !important;
                 }
 
                 .card-gap {
                     height: 10px;
-                }
-
-                .signature {
-                    width: 100%;
                 }
             }
 
@@ -699,25 +762,44 @@
                         </td>
                     </tr>
                 </table>
+                <div class="late-payment">
+                    <div class="method-name">Late payment</div>
+                    <div class="method-line">A 1.5% late fee applies to any remaining balance after 30 days.</div>
+                </div>
             </td>
         </tr>
     </table>
 
     @if ($shipping->publicTrackingUrl())
         <a href="{{ $shipping->publicTrackingUrl() }}" target="_blank" class="track-box">
-            <div class="track-label">Track your shipment</div>
+            <div class="track-label">Tap or click here to track your shipment</div>
             <div class="track-number">{{ $shipping->tracking_number ?: $shipping->shipping_reference }}</div>
         </a>
     @endif
 
-    <div class="signature">
-        <div class="label">Shipment Manager / Authorized Signature</div>
-        @if ($signature)
-            <img src="{{ $signature }}" alt="Manager signature" class="signature-image">
-        @endif
-        <div class="signature-line"></div>
-        <div class="signature-date">Date: {{ now()->format('j F Y') }}</div>
-    </div>
+    <table class="sign-off">
+        <tr>
+            <td class="signature">
+                <div class="label">Shipment Manager / Authorized Signature</div>
+                @if ($signature)
+                    <img src="{{ $signature }}" alt="Manager signature" class="signature-image">
+                @endif
+                <div class="signature-line"></div>
+                <div class="signature-date">Date: {{ now()->format('j F Y') }}</div>
+            </td>
+            <td class="card-gap"></td>
+            <td>
+                <a href="{{ $market['url'] }}" target="_blank" class="market-box">
+                    @if ($marketCart)
+                        <img src="{{ $marketCart }}" alt="" class="market-cart">
+                    @endif
+                    <div class="market-name">{{ $market['name'] }}</div>
+                    <div class="market-text">Shop Ghana.<br>We&rsquo;ll deliver it to you</div>
+                    <div class="market-button">Click here to visit {{ $market['name'] }}</div>
+                </a>
+            </td>
+        </tr>
+    </table>
 
     @if ($shipping->insurance_accepted)
         <div class="insurance-box accepted">
