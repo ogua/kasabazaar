@@ -35,7 +35,7 @@ $team = [
     ['name' => 'Esther Gyebour Fosu', 'role' => 'Shipping Manager', 'photo' => 'images/team/esther-shipping-manager.jpg'],
     ['name' => 'Dr. Solomon Kutiame', 'role' => 'Visionary IT Manager', 'photo' => 'images/team/solomon-kutiame.jpg'],
     // Name to be supplied: with no name the card shows the role on its own.
-    ['name' => 'Miss Eugenia', 'role' => 'Business Development Manager', 'photo' => 'images/team/business-development-manager.jpg'],
+    ['name' => 'Eugenia Asantewaa Gyamfi', 'role' => 'Business Development Manager', 'photo' => 'images/team/business-development-manager.jpg'],
 ];
 $states = array_values(array_diff(array_keys(config('website.service_states', [])), ['Ghana']));
 @endphp
