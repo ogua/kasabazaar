@@ -39,7 +39,7 @@ class ClientResourceSearchTest extends TestCase
             'phone' => '0200000000',
         ]);
 
-        $countryId = Country::query()->insertGetId(['name' => 'Testlandia', 'iso2' => 'TL', 'phone_code' => '999']);
+        $countryId = Country::query()->insertGetId(['name' => 'Testlandia', 'iso2' => 'TL', 'iso3' => 'TLD', 'phone_code' => '999', 'region' => 'Test', 'subregion' => 'Test']);
         $stateId = State::query()->insertGetId(['country_id' => $countryId, 'name' => 'Northshire', 'country_code' => 'TL']);
         $cityId = City::query()->insertGetId(['state_id' => $stateId, 'country_id' => $countryId, 'country_code' => 'TL', 'name' => 'Quaysville']);
 
