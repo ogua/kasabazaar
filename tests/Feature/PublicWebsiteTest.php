@@ -55,7 +55,7 @@ class PublicWebsiteTest extends TestCase
             'about' => ['/about-us', 'About Us'],
             'our companies' => ['/our-companies', 'KASAROSE MARKET'],
             'investors' => ['/investors', 'Growing the USA&ndash;Ghana shipping corridor.'],
-            'services' => ['/our-services', 'Air Freight'],
+            'services' => ['/our-services', 'Ocean Freight'],
             'quote' => ['/quote', 'Request a Quote'],
             'tracking' => ['/tracking', 'Enter Your Tracking Number'],
             'contact' => ['/contact-us', 'Contact Us'],
@@ -77,7 +77,9 @@ class PublicWebsiteTest extends TestCase
             ->assertOk()
             ->assertSee($expected, false)
             ->assertSee(asset('site/css/style.css'), false)
-            ->assertDontSee('rddshipping.com');
+            ->assertDontSee('rddshipping.com')
+            ->assertDontSee('air freight')
+            ->assertDontSee('Air Freight');
     }
 
     /**
@@ -123,8 +125,38 @@ class PublicWebsiteTest extends TestCase
         $this->get('/about-us')
             ->assertOk()
             ->assertSee(asset('site/css/about.css'), false)
-            ->assertSeeInOrder(['J.W. Adel', 'Director', 'Rose N. Adel', 'Chief Executive Officer'])
+            ->assertSeeInOrder(['J.W. Adel', 'Director', 'Rose N. Adel', 'Chief Executive Officer', 'Esther Gyebour Fosu', 'Shipping Manager', 'Dr. Solomon Kutiame', 'Visionary IT Manager', 'Business Development Manager'])
             ->assertDontSee('Tina Arhin');
+    }
+
+    public function test_the_contact_page_maps_both_branches(): void
+    {
+        config(['website.contact.address_us' => null]);
+
+        $this->get('/contact-us')
+            ->assertOk()
+            ->assertSee(config('website.contact.map_embed'), false)
+            ->assertSee(config('website.contact.map_embed_us_region'));
+
+        config(['website.contact.address_us' => '1 Test Street, Elkhart, IN']);
+
+        $this->get('/contact-us')
+            ->assertOk()
+            ->assertSee('1 Test Street, Elkhart, IN')
+            ->assertSee('q='.rawurlencode('1 Test Street, Elkhart, IN'), false);
+    }
+
+    public function test_the_award_video_is_on_the_home_and_about_pages(): void
+    {
+        foreach (['/', '/about-us'] as $path) {
+            $this->get($path)->assertOk()->assertSee(asset('site/videos/kasarose-award.mp4'), false);
+        }
+    }
+
+    public function test_the_market_cart_symbol_marks_kasarose_market(): void
+    {
+        $this->get('/faq')->assertOk()->assertSee(asset('site/images/market/kasarose-market-cart.png'), false);
+        $this->get('/')->assertOk()->assertSee(asset('site/images/hero/kasarose-market-banner.jpg'), false);
     }
 
     public function test_hidden_sister_companies_stay_off_the_marketing_pages_but_not_the_legal_ones(): void
@@ -160,6 +192,7 @@ class PublicWebsiteTest extends TestCase
             'tracking with ref' => ['/tracking.php?ref=KBZ123', '/tracking?ref=KBZ123'],
             'article' => ['/news-detail.php?slug=hello-world', '/news/hello-world'],
             'article without slug' => ['/news-detail.php', '/news'],
+            'withdrawn service page' => ['/air-freight.php', '/our-services'],
             'old service page' => ['/ocean-freight.php', '/our-services#ocean-freight'],
         ];
     }

@@ -1,7 +1,7 @@
 @extends('site.layouts.app')
 
 @section('title', 'Delivery Policy')
-@section('meta_description', 'Delivery Policy for KASAROSE LOGISTICS — estimated delivery time frames for air, ocean, road and ecommerce forwarding shipments, plus how tracking and delivery issues are handled.')
+@section('meta_description', 'Delivery Policy for KASAROSE LOGISTICS — estimated delivery time frames for ocean, road and ecommerce forwarding shipments, plus how tracking and delivery issues are handled.')
 
 @section('content')
 
@@ -31,7 +31,7 @@
       <div class="container">
          <div class="row justify-content-center">
             <div class="col-lg-9">
-               <p class="text-mute">Last updated: August 20, 2026</p>
+               <p class="text-mute">Last updated: December 2, 2026</p>
 
                <p>This Delivery Policy explains how shipping requests submitted through this website are handled,
                   and what to expect around transit times, tracking and delivery issues. It applies to import &amp;
@@ -93,7 +93,7 @@
                   original retail order is the retailer's responsibility up to the point we receive it; from there,
                   the same forwarding, tracking and delay handling described above applies.</p>
 
-               <h3 class="display-5 mt-5">Orders Placed on KASAROSE MARKET</h3>
+               <h3 class="display-5 mt-5">@include('site.partials.market-cart', ['class' => 'market-cart--lg']) Orders Placed on KASAROSE MARKET</h3>
                <p><strong>This policy does not cover orders bought on
                   <a href="{{ $marketUrl }}" target="_blank" rel="noopener">KASAROSE MARKET</a></strong>,
                   the group's ecommerce marketplace. Marketplace orders are delivered within Ghana on their own

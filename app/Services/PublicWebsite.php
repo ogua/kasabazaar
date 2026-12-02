@@ -31,7 +31,7 @@ class PublicWebsite
      * The companies shown on the site, parent first: the parent's own card, then every
      * sister company in the roster that is not hidden with `show_on_website` => false.
      *
-     * @return list<array{name: string, tagline: ?string, description: string, url: string, url_label: string, external: bool, logo: ?string}>
+     * @return list<array{name: string, tagline: ?string, description: string, url: string, url_label: string, external: bool, logo: ?string, symbol: ?string}>
      */
     public static function groupCompanies(): array
     {
@@ -47,6 +47,7 @@ class PublicWebsite
                 'url_label' => 'Visit '.$company['url_label'],
                 'external' => true,
                 'logo' => $company['logo'] ?? null,
+                'symbol' => $company['symbol'] ?? null,
             ]);
 
         return collect([[
@@ -57,6 +58,7 @@ class PublicWebsite
             'url_label' => 'View Our Services',
             'external' => false,
             'logo' => $parent['logo'],
+            'symbol' => null,
         ]])->concat($sisters)->values()->all();
     }
 

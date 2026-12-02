@@ -1,7 +1,7 @@
 @extends('site.layouts.app')
 
 @section('title', 'Request a Quote')
-@section('meta_description', 'Request a shipping quote from KASAROSE LOGISTICS for air, ocean or road freight and ecommerce package forwarding.')
+@section('meta_description', 'Request a shipping quote from KASAROSE LOGISTICS for ocean or road freight and ecommerce package forwarding.')
 
 @section('content')
 
@@ -84,7 +84,6 @@
                         <div class="group-field">
                            <select name="ftype" id="ftype" class="tv-select">
                               <option value="">Service Type</option>
-                              <option value="Air Freight">Air Freight</option>
                               <option value="Ocean Freight">Ocean Freight</option>
                               <option value="Road Freight">Road Freight</option>
                               <option value="Ecommerce Logistics">Ecommerce Logistics</option>
@@ -165,7 +164,7 @@
                   cargo:</p>
                <div class="row g-4">
 @foreach ($deliveryTimeframes as $tf)
-                  <div class="col-md-6 col-lg-3">
+                  <div class="col-md-6 col-lg-4">
                      <div class="qf-card rounded-3 h-100 p-4">
                         <h5 class="mb-2">{!! $tf['service'] !!}</h5>
                         <p class="mb-0"><strong>{!! $tf['estimate'] !!}</strong></p>

@@ -14,7 +14,7 @@ $photos = [
 ];
 $journey = [
     ['step' => '01', 'title' => 'Pickup in the USA', 'photo' => 'pickup', 'text' => 'Our uniformed crew picks up from homes and businesses across seven states, or you drop off at our US facility.', 'alt' => 'A KASAROSE LOGISTICS courier collecting a parcel from a home in the United States'],
-    ['step' => '02', 'title' => 'Scanned &amp; shipped', 'photo' => 'warehouse', 'text' => 'Every box is checked, labelled and scanned at the warehouse, then flown or shipped to Ghana by air or sea.', 'alt' => 'KASAROSE LOGISTICS warehouse staff scanning and loading labelled boxes'],
+    ['step' => '02', 'title' => 'Scanned &amp; shipped', 'photo' => 'warehouse', 'text' => 'Every box is checked, labelled and scanned at the warehouse, then shipped to Ghana by sea.', 'alt' => 'KASAROSE LOGISTICS warehouse staff scanning and loading labelled boxes'],
     ['step' => '03', 'title' => 'Delivered in Ghana', 'photo' => 'delivery', 'text' => 'Our Ghana team brings it to the recipient\'s door and gets a signature on handover &mdash; no port queues.', 'alt' => 'A KASAROSE LOGISTICS courier handing a parcel to a customer at her gate in Ghana'],
 ];
 $stats = [
@@ -32,6 +32,10 @@ $values = [
 $team = [
     ['name' => 'J.W. Adel', 'role' => 'Director', 'photo' => 'images/team/jw-adel.jpg'],
     ['name' => 'Rose N. Adel', 'role' => 'Chief Executive Officer', 'photo' => 'images/team/rose-n-adel.jpg'],
+    ['name' => 'Esther Gyebour Fosu', 'role' => 'Shipping Manager', 'photo' => 'images/team/esther-shipping-manager.jpg'],
+    ['name' => 'Dr. Solomon Kutiame', 'role' => 'Visionary IT Manager', 'photo' => 'images/team/solomon-kutiame.jpg'],
+    // Name to be supplied: with no name the card shows the role on its own.
+    ['name' => 'Miss Eugenia', 'role' => 'Business Development Manager', 'photo' => 'images/team/business-development-manager.jpg'],
 ];
 $states = array_values(array_diff(array_keys(config('website.service_states', [])), ['Ghana']));
 @endphp
@@ -75,7 +79,7 @@ $states = array_values(array_diff(array_keys(config('website.service_states', []
                   <img class="ksr-collage__inset" src="{{ asset('site/'.$photos['delivery']) }}"
                      alt="A KASAROSE LOGISTICS courier delivering a parcel in Ghana" loading="lazy">
                   <div class="ksr-collage__badge">
-                     <span>USA <i class="fa-solid fa-plane" aria-hidden="true"></i> GHANA</span>
+                     <span>USA <i class="fa-solid fa-ship" aria-hidden="true"></i> GHANA</span>
                      <strong>Door to door</strong>
                   </div>
                </div>
@@ -84,7 +88,7 @@ $states = array_values(array_diff(array_keys(config('website.service_states', []
                <span class="sub-title2 fadeInUp single">Who We Are</span>
                <h2 class="sec-title">Twenty years of moving things people care about.</h2>
                <p class="lead">KASAROSE LOGISTICS ships from a door in the United States to a door in Ghana &mdash;
-                  by air or sea, tracked the whole way.</p>
+                  by sea, tracked the whole way.</p>
                <p>Registered and incorporated in 2020, we became a household name in Ghana and among African
                   communities in the United States &mdash; particularly in Michigan, Indiana, New York and
                   Kentucky &mdash; as a freight forwarding and home delivery service. For most of that time we
@@ -248,11 +252,11 @@ $states = array_values(array_diff(array_keys(config('website.service_states', []
             <div class="col-lg-4 col-sm-6">
                <figure class="ksr-member">
                   <div class="ksr-member__photo">
-                     <img src="{{ asset('site/'.$member['photo']) }}" alt="{{ $member['name'] }}, {{ $member['role'] }}" loading="lazy">
+                     <img src="{{ asset('site/'.$member['photo']) }}" alt="{{ implode(', ', array_filter([$member['name'], $member['role']])) }}" loading="lazy">
                   </div>
                   <figcaption class="ksr-member__caption">
-                     <h3 class="display-6 mb-1">{{ $member['name'] }}</h3>
-                     <p class="mb-0">{{ $member['role'] }}</p>
+                     <h3 class="display-6 mb-1">{{ $member['name'] ?? $member['role'] }}</h3>
+                     <p class="mb-0">{{ $member['name'] ? $member['role'] : config('group.parent.name') }}</p>
                   </figcaption>
                </figure>
             </div>
@@ -278,6 +282,8 @@ $states = array_values(array_diff(array_keys(config('website.service_states', []
       </div>
    </section>
    <!-- Team Section End -->
+
+@include('site.partials.award')
 
    <!-- Group Section Start -->
    <section class="ksr-group sec-padding bg-shade">

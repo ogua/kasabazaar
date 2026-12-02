@@ -11,7 +11,7 @@
                         <img src="{{ asset('site/images/kasarose-logistics-logo-h-white.png') }}" alt="{!! config('group.parent.name') !!}" style="max-width:210px;">
                      </a>
                   </div>
-                  <p>KASAROSE LOGISTICS: door-to-door air and sea freight, ecommerce package forwarding
+                  <p>KASAROSE LOGISTICS: door-to-door sea freight, ecommerce package forwarding
                      and doorstep delivery in Ghana &mdash; alongside our sister company KASAROSE MARKET.</p>
                   <h3 class="widget-title mt-4">Get the App</h3>
                   @include('site.partials.app-badges', ['small' => true])
@@ -39,7 +39,11 @@
                   <h3 class="widget-title">Our Companies</h3>
                   <ul>
                      @foreach ($groupCompanies as $company)
-                     <li><a href="{{ $company['external'] ? $company['url'] : route('our-companies') }}"@if ($company['external']) target="_blank" rel="noopener"@endif>{{ $company['name'] }}</a></li>
+                     <li><a href="{{ $company['external'] ? $company['url'] : route('our-companies') }}"@if ($company['external']) target="_blank" rel="noopener"@endif>
+                        @if ($company['symbol'])
+                        @include('site.partials.market-cart')
+                        @endif
+                        {{ $company['name'] }}</a></li>
                      @endforeach
                   </ul>
                </div>

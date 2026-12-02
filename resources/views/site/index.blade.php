@@ -1,7 +1,7 @@
 @extends('site.layouts.app')
 
 @section('title', 'Home')
-@section('meta_description', 'KASAROSE LOGISTICS — door-to-door air and sea freight between the US and Ghana, ecommerce package forwarding, shipment tracking and doorstep delivery in Ghana.')
+@section('meta_description', 'KASAROSE LOGISTICS — door-to-door sea freight between the US and Ghana, ecommerce package forwarding, shipment tracking and doorstep delivery in Ghana.')
 
 @section('content')
 
@@ -18,26 +18,6 @@ $heroSlides = config('website.hero_slides') ?? [];
 @push('scripts')
    <script src="@siteAsset('js/hero.js')"></script>
    <script src="@siteAsset('js/charts.js')" defer></script>
-   <script>
-      (function () {
-         var video = document.querySelector('.ksr-video__player');
-         if (!video || !('IntersectionObserver' in window)
-            || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { return; }
-         var userPaused = false;
-         video.addEventListener('pause', function () { if (!video.dataset.autoPausing) { userPaused = true; } });
-         new IntersectionObserver(function (entries) {
-            entries.forEach(function (entry) {
-               if (entry.isIntersecting && !userPaused) {
-                  video.play().catch(function () {});
-               } else if (!entry.isIntersecting && !video.paused) {
-                  video.dataset.autoPausing = '1';
-                  video.pause();
-                  delete video.dataset.autoPausing;
-               }
-            });
-         }, { threshold: 0.5 }).observe(video);
-      })();
-   </script>
 @endpush
 
    <!-- Hero Section Start -->
@@ -47,6 +27,12 @@ $heroSlides = config('website.hero_slides') ?? [];
             @foreach ($heroSlides as $slide)
             <div class="swiper-slide ksr-slide ksr-slide--{{ $slide['layout'] }}" role="group"
                aria-roledescription="slide" aria-label="{{ $loop->iteration }} of {{ $loop->count }}: {{ $slide['step'] }}">
+               @if ($slide['layout'] === 'banner')
+               <a class="ksr-banner" href="{{ $marketUrl }}" target="_blank" rel="noopener"
+                  style="--banner: url('{{ asset('site/'.$slide['banner']) }}')">
+                  <img src="{{ asset('site/'.$slide['banner']) }}" alt="{{ $slide['alt'] }}" width="1600" height="800" loading="lazy">
+               </a>
+               @endif
                <div class="ksr-slide__art">
                   <img src="{{ asset('site/'.$slide['image']) }}" alt="{{ $slide['alt'] }}"
                      @if ($loop->first) fetchpriority="high" @else loading="lazy" @endif>
@@ -54,7 +40,11 @@ $heroSlides = config('website.hero_slides') ?? [];
                <div class="ksr-slide__accent" aria-hidden="true"></div>
                <div class="ksr-slide__panel">
                   <div class="ksr-slide__copy">
-                     <span class="ksr-route">USA <i class="fa-solid fa-plane" aria-hidden="true"></i> GHANA</span>
+                     @if ($slide['layout'] === 'banner')
+                     @include('site.partials.market-cart', ['class' => 'market-cart--xl'])
+                     @else
+                     <span class="ksr-route">USA <i class="fa-solid fa-ship" aria-hidden="true"></i> GHANA</span>
+                     @endif
                      <p class="ksr-eyebrow">{!! $slide['eyebrow'] !!}</p>
                      <!-- Only the first slide carries the page's h1. -->
                      @if ($loop->first)
@@ -64,9 +54,9 @@ $heroSlides = config('website.hero_slides') ?? [];
                      @endif
                      <p class="ksr-text">{!! $slide['text'] !!}</p>
                      <div class="ksr-actions">
-                        <a href="{{ route($slide['cta']['route']) }}" class="btn btn-hover btn-primary">{{ $slide['cta']['label'] }}
+                        <a href="{{ isset($slide['cta']['route']) ? route($slide['cta']['route']) : $marketUrl }}" class="btn btn-hover btn-primary">{{ $slide['cta']['label'] }}
                            <i class="fa fa-arrow-right"></i><span></span></a>
-                        @if ($slide['cta']['route'] === 'our-tracking')
+                        @if (($slide['cta']['route'] ?? null) === 'our-tracking')
                         <a href="{{ route('quote') }}" class="btn btn-outline">Get a Quote <i class="fa fa-arrow-right"></i><span></span></a>
                         @else
                         <a href="{{ route('our-tracking') }}" class="btn btn-outline">Track a Shipment <i class="fa fa-arrow-right"></i><span></span></a>
@@ -149,7 +139,7 @@ $heroSlides = config('website.hero_slides') ?? [];
             </div>
             <div class="col-lg-7">
                <div class="ksr-video__frame">
-                  <video class="ksr-video__player" muted loop playsinline controls preload="metadata"
+                  <video class="ksr-video__player js-autoplay-video" muted loop playsinline controls preload="metadata"
                      poster="{{ asset('site/images/hero/pickup-usa.jpg') }}"
                      aria-label="KASAROSE LOGISTICS: shipping from the USA to Ghana">
                      <source src="{{ asset('site/videos/kasarose-video.mp4') }}" type="video/mp4">
@@ -160,6 +150,8 @@ $heroSlides = config('website.hero_slides') ?? [];
       </div>
    </section>
    <!-- Video Section End -->
+
+@include('site.partials.award')
 
    <!-- Services Section Start -->
    <div class="services-sec2 sec-padding overflow-hidden bg-cover jarallax" data-jarallax data-speed=".2">
@@ -224,7 +216,7 @@ $heroSlides = config('website.hero_slides') ?? [];
                         alt="A KASAROSE LOGISTICS courier handing a parcel to a customer at her gate in Ghana">
                      <figcaption><i class="fa-solid fa-location-dot" aria-hidden="true"></i> Delivered in Ghana</figcaption>
                   </figure>
-                  <span class="ksr-about__route" aria-hidden="true"><i class="fa-solid fa-plane"></i></span>
+                  <span class="ksr-about__route" aria-hidden="true"><i class="fa-solid fa-ship"></i></span>
                </div>
             </div>
             <div class="col-lg-6 ps-lg-5">
@@ -245,11 +237,10 @@ $heroSlides = config('website.hero_slides') ?? [];
                      </div>
                   </li>
                   <li>
-                     <span class="ksr-about__icon"><i class="fa-solid fa-plane-departure" aria-hidden="true"></i></span>
+                     <span class="ksr-about__icon"><i class="fa-solid fa-ship" aria-hidden="true"></i></span>
                      <div>
                         <h3 class="h5">We ship</h3>
-                        <p>Air freight in {!! $deliveryTimeframes[0]['estimate'] !!} or ocean freight in
-                           {!! $deliveryTimeframes[1]['estimate'] !!}, tracked by SMS, email and the app.</p>
+                        <p>Ocean freight in {!! $deliveryTimeframes[0]['estimate'] !!}, tracked by SMS, email and the app.</p>
                      </div>
                   </li>
                   <li>

@@ -58,7 +58,7 @@
                      years as Rose Door-to-Door Shipping &amp; Delivery &mdash; from pickup in the US to
                      the doorstep in Ghana.</p>
                   <ul class="check">
-                     <li>Air &amp; sea freight, door to door</li>
+                     <li>Sea freight, door to door</li>
                      <li>Ecommerce shipments from Amazon, eBay, Walmart &amp; Best Buy</li>
                      <li>Real-time shipment tracking</li>
                      <li>Pickup from homes &amp; businesses across our US operating states</li>
@@ -84,7 +84,7 @@
             <div class="col-lg-6 pe-lg-5 mt-5 mt-lg-0">
                <div class="about-content">
                   <div class="mb-4">
-                     <img src="{{ asset('site/images/kasarosemarket-official.png') }}" alt="" style="max-width: 200px; height: auto;">
+                     <img src="{{ asset('site/images/market/kasarose-market-cart-logo.png') }}" alt="" style="max-width: 260px; height: auto;">
                   </div>
                   <span class="sub-title2 fadeInUp single">Our Ecommerce Marketplace</span>
                   <h2 class="sec-title">KASAROSE MARKET</h2>

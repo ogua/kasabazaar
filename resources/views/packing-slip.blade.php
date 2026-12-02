@@ -25,7 +25,7 @@
                             class="font-medium">{{ $shipping->origin_branch_id }}</span></p>
                     <p class="text-sm text-gray-500">Shipping To: <span
                             class="font-medium">{{ $shipping->destination_branch_id }}</span></p>
-                    <p class="text-sm text-gray-500">Shipping Method: <span class="font-medium">Sea, Air, Domestic, RORO
+                    <p class="text-sm text-gray-500">Shipping Method: <span class="font-medium">Sea, Domestic, RORO
                             Car, 20/40 Ft Container</span></p>
                 </div>
             </div>

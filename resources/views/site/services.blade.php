@@ -1,7 +1,7 @@
 @extends('site.layouts.app')
 
 @section('title', 'Our Services')
-@section('meta_description', 'KASAROSE LOGISTICS services: air freight, ocean freight, road freight, warehousing and ecommerce logistics between the USA and Ghana — all on one page.')
+@section('meta_description', 'KASAROSE LOGISTICS services: ocean freight, road freight, warehousing and ecommerce logistics between the USA and Ghana — all on one page.')
 
 @section('content')
 @php
@@ -11,25 +11,10 @@
 // config/website.php, since the footer, canvas-menu and homepage teaser need
 // those too; this part is only ever used on this page.
 $service_briefs = [
-    'air-freight' => [
-        'image' => asset('site/images/air.jpg'),
-        'alt' => 'Air Freight',
-        'timeframe' => 0,
-        'body' => 'When speed matters, air freight is the fastest way to move cargo across borders. We handle '
-            . 'booking, documentation and coordination so your shipment gets to its destination quickly and '
-            . 'safely, whether it\'s a single parcel or a larger commercial shipment.',
-        'highlights' => [
-            'Fast transit times for time-sensitive cargo',
-            'Clear communication from booking to delivery',
-            'Support with customs documentation',
-            'Real-time shipment tracking',
-        ],
-        'cta' => ['label' => 'Request an Air Freight Quote', 'href' => route('quote')],
-    ],
     'ocean-freight' => [
         'image' => asset('site/images/ship.jpg'),
         'alt' => 'Ocean Freight',
-        'timeframe' => 1,
+        'timeframe' => 0,
         'body' => 'For bulk, heavy or oversized cargo, ocean freight remains one of the most cost-effective ways '
             . 'to ship internationally. We handle the coordination, documentation and scheduling so your goods '
             . 'move reliably from origin to destination.',
@@ -44,10 +29,10 @@ $service_briefs = [
     'road-freight' => [
         'image' => asset('site/images/gallery/shipping-21.jpg'),
         'alt' => 'One of our delivery vans out on its round',
-        'timeframe' => 2,
+        'timeframe' => 1,
         'body' => 'Not every shipment needs to cross an ocean. Our road freight service covers local and regional '
             . 'transport, including the last-mile delivery leg that gets a shipment from the port or warehouse to '
-            . 'its final destination — a practical complement to our air and ocean freight, and to the package '
+            . 'its final destination — a practical complement to our ocean freight, and to the package '
             . 'forwarding we handle through ecommerce logistics.',
         'highlights' => [
             'Reliable local & regional delivery',
@@ -71,14 +56,14 @@ $service_briefs = [
     'ecommerce-logistics' => [
         'image' => asset('site/images/gallery/shipping-17.jpg'),
         'alt' => 'Forwarded ecommerce parcels being unloaded for delivery',
-        'timeframe' => 3,
+        'timeframe' => 2,
         'body' => 'Shop from Amazon, eBay, Walmart, Best Buy and other US retailers, and let us forward your '
             . 'purchases to your doorstep. We consolidate and forward packages as part of the group\'s broader '
-            . 'freight network, so you get the same reliability and tracking as our air and ocean freight services.',
+            . 'freight network, so you get the same reliability and tracking as our ocean freight services.',
         'highlights' => [
             'Forwarding from major US retailers',
             'Package consolidation options',
-            'Works alongside our air, ocean & road freight',
+            'Works alongside our ocean & road freight',
             'Real-time shipment tracking',
         ],
         'cta' => ['label' => 'Request a Shipping Quote', 'href' => route('quote')],
@@ -134,7 +119,7 @@ $services_json = json_encode(['@context' => 'https://schema.org', '@graph' => $s
          <div class="sec-intro mx-auto text-center mb-5">
             <span class="sub-title2 fadeInUp">What We Do</span>
             <h2 class="sec-title">Everything KASAROSE LOGISTICS Offers, on One Page</h2>
-            <p class="lead">Air, ocean and road freight, warehousing and ecommerce forwarding &mdash; open any
+            <p class="lead">Ocean and road freight, warehousing and ecommerce forwarding &mdash; open any
                section below for the details, delivery estimates and how to get started.</p>
          </div>
 

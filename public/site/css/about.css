@@ -314,7 +314,7 @@
 .ksr-company__logo {
    align-self: flex-start;
    max-width: 200px;
-   height: 56px;
+   height: 100px;
    margin-bottom: 24px;
    object-fit: contain;
 }

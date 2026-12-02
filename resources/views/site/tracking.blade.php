@@ -294,8 +294,8 @@
                <div class="col-lg-10 mx-auto">
                   <aside class="market-banner" aria-labelledby="market-banner-title">
                      <div class="market-banner-body">
-                        <img class="market-banner-logo" src="{{ asset('site/images/kasarosemarket-official.png') }}"
-                             alt="{{ $market['name'] }}" width="1100" height="875" loading="lazy">
+                        <img class="market-banner-logo" src="{{ asset('site/images/market/kasarose-market-cart-logo.png') }}"
+                             alt="{{ $market['name'] }}" width="800" height="670" loading="lazy">
                         <h2 class="market-banner-title" id="market-banner-title">Shop Ghana. <span>We&rsquo;ll deliver it to you.</span></h2>
                         <p class="market-banner-text">{{ $marketSlides ? 'Deals and live auctions from vetted Ghanaian vendors, right now.' : 'Find rice, cooking oil, kitchen fixtures, car parts and more.' }}</p>
                         <a href="{{ $market['url'] }}" target="_blank" rel="noopener" class="market-banner-btn">

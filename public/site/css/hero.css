@@ -560,3 +560,42 @@
    height: 100%;
    object-fit: cover;
 }
+
+/* Banner slide: finished 2:1 artwork shown whole under the header on desktop, over a blurred copy of itself.
+   Below 992px its lettering would be unreadable, so the slide falls back to the copy panel and `image`. */
+.ksr-banner { display: none; }
+.ksr-slide--banner .ksr-slide__art img { object-position: 50% 50%; }
+
+@media (min-width: 992px) {
+   .ksr-slide--banner .ksr-slide__art,
+   .ksr-slide--banner .ksr-slide__accent,
+   .ksr-slide--banner .ksr-slide__panel { display: none; }
+
+   .ksr-banner {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 170px 0 14px;
+      overflow: hidden;
+   }
+
+   .ksr-banner::before {
+      content: "";
+      position: absolute;
+      inset: -60px;
+      background: linear-gradient(rgba(5, 34, 64, .45), rgba(5, 34, 64, .45)), var(--banner) center / cover;
+      filter: blur(36px);
+   }
+
+   .ksr-banner img {
+      position: relative;
+      width: auto;
+      height: auto;
+      max-width: 100%;
+      max-height: 100%;
+      -webkit-mask-image: linear-gradient(90deg, transparent, #000 3%, #000 97%, transparent);
+      mask-image: linear-gradient(90deg, transparent, #000 3%, #000 97%, transparent);
+   }
+}

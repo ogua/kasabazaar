@@ -73,7 +73,7 @@
                <div class="ksr-reason">
                   <i class="fa-solid fa-route" aria-hidden="true"></i>
                   <h3>One corridor, end to end</h3>
-                  <p>We collect in the US, ship by air or sea, clear in Ghana and deliver to the door &mdash; one company owns every step.</p>
+                  <p>We collect in the US, ship by sea, clear in Ghana and deliver to the door &mdash; one company owns every step.</p>
                </div>
             </div>
             <div class="col-md-6 col-lg-3">
@@ -92,7 +92,7 @@
             </div>
             <div class="col-md-6 col-lg-3">
                <div class="ksr-reason">
-                  <i class="fa-solid fa-sitemap" aria-hidden="true"></i>
+                  @include('site.partials.market-cart', ['class' => 'market-cart--lg'])
                   <h3>A growing group</h3>
                   <p>{!! config('group.parent.name') !!} also carries deliveries for {{ $market['name'] ?? 'our marketplace' }}, the group&rsquo;s online marketplace.</p>
                </div>

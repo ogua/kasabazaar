@@ -84,6 +84,7 @@ foreach ([
     'terms.php' => 'terms',
     'delivery-policy.php' => 'delivery-policy',
     'sms-terms.php' => 'sms-terms',
+    'air-freight.php' => 'our-services', // Service withdrawn December 2026.
 ] as $legacyPath => $routeName) {
     Route::get($legacyPath, fn (Request $request) => redirect()->to(
         route($routeName).($request->getQueryString() ? '?'.$request->getQueryString() : ''),
