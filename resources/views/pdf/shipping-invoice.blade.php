@@ -356,21 +356,33 @@
             color: #1d4ed8;
         }
 
-        .late-payment {
-            border-top: 0.75pt solid #d1d5db;
-            margin-top: 5pt;
-            padding-top: 6pt;
+        .section-title.centered {
+            text-align: center;
         }
 
-        .late-payment .method-name {
-            color: #003151;
+        /* Same box as .track-box, so the late-fee notice reads as its own banner. */
+        .late-box {
+            text-align: center;
+            background: #fdf2f6;
+            border: 1pt solid #A0043C;
+            border-radius: 7pt;
+            padding: 5pt 8pt;
+            margin-top: 8pt;
+            page-break-inside: avoid;
         }
 
-        .late-payment .method-line {
-            margin-bottom: 0;
-            color: #dc2626;
-            font-size: 10.5pt;
+        .late-label {
+            font-size: 9.5pt;
             font-weight: bold;
+            color: #003151;
+            text-transform: uppercase;
+        }
+
+        .late-text {
+            font-size: 11pt;
+            font-weight: bold;
+            color: #dc2626;
+            margin-top: 3pt;
         }
 
         .track-box {
@@ -749,7 +761,7 @@
     @endif
 
     <!-- Charges & Payment -->
-    <div class="section-title">Charges &amp; Payment</div>
+    <div class="section-title centered">Charges &amp; Payment</div>
     <table class="cards">
         <tr>
             <td class="card card-light" style="width: 47%;">
@@ -819,13 +831,14 @@
                         </td>
                     </tr>
                 </table>
-                <div class="late-payment">
-                    <div class="method-name">Late payment</div>
-                    <div class="method-line">A 1.5% late fee applies to any remaining balance after 30 days.</div>
-                </div>
             </td>
         </tr>
     </table>
+
+    <div class="late-box">
+        <div class="late-label">Late payment</div>
+        <div class="late-text">A 1.5% late fee applies to any remaining balance after 30 days.</div>
+    </div>
 
     @if ($shipping->publicTrackingUrl())
         <a href="{{ $shipping->publicTrackingUrl() }}" target="_blank" class="track-box">
