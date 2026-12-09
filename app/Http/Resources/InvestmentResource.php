@@ -36,10 +36,14 @@ class InvestmentResource extends JsonResource
         // skipped/reversed rows don't represent money owed or earned.
         // Collection::whereIn() loosely compares against the raw strings, which
         // never matches the enum-cast `status` — filter on ->value instead.
-        $payouts = $isLoan
+        // An investment set to pay its interest out tracks it the same way: each
+        // posting is moved off the balance into a payout row.
+        $tracksPayouts = $isLoan || $this->paysInterestOut() || $this->interestPayouts->isNotEmpty();
+
+        $payouts = $tracksPayouts
             ? $this->interestPayouts->filter(fn ($p) => in_array($p->status->value, ['due', 'processing', 'paid'], true))
             : collect();
-        $unpaidPayouts = $isLoan
+        $unpaidPayouts = $tracksPayouts
             ? $payouts->filter(fn ($p) => in_array($p->status->value, ['due', 'processing'], true))
             : collect();
 
@@ -53,6 +57,8 @@ class InvestmentResource extends JsonResource
             'status_label' => $this->status->getLabel(),
             'capital_type' => $this->capital_type->value,
             'capital_type_label' => $this->capital_type->getLabel(),
+            'interest_handling' => $isLoan ? null : $this->interest_handling?->value,
+            'interest_handling_label' => $isLoan ? null : $this->interest_handling?->getLabel(),
             'agreement_status' => $this->agreement_status->value,
             'agreement_status_label' => $this->agreement_status->getLabel(),
             'has_signed_agreement' => filled($this->signed_agreement_path),
@@ -71,9 +77,9 @@ class InvestmentResource extends JsonResource
             'payout_frequency_label' => $this->payout_frequency?->getLabel(),
             'next_payout_due_date' => $isLoan ? $this->next_payout_due_date?->toDateString() : null,
             ...$this->currentRate(),
-            'interest_accrued_total' => $isLoan ? round((float) $payouts->sum('amount'), 2) : null,
-            'interest_paid_total' => $isLoan ? round((float) $payouts->sum('amount_paid'), 2) : null,
-            'interest_owed' => $isLoan
+            'interest_accrued_total' => $tracksPayouts ? round((float) $payouts->sum('amount'), 2) : null,
+            'interest_paid_total' => $tracksPayouts ? round((float) $payouts->sum('amount_paid'), 2) : null,
+            'interest_owed' => $tracksPayouts
                 ? round((float) $unpaidPayouts->sum(fn ($p) => (float) $p->amount - (float) $p->amount_paid), 2)
                 : null,
             'is_converted' => $this->isConverted(),

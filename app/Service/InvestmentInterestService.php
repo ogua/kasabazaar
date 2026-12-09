@@ -5,6 +5,7 @@ namespace App\Service;
 use App\Enums\InvestmentCapitalType;
 use App\Enums\InvestmentTransactionType;
 use App\Models\Investment;
+use App\Models\InvestmentInterestPayout;
 use App\Models\InvestmentTransaction;
 use App\Models\User;
 use App\Notifications\InvestmentInterestPosted;
@@ -455,6 +456,18 @@ class InvestmentInterestService
         $investment = $draft->investment;
         $this->assertCompounding($investment);
 
+        // Interest is earned by the day, so it can never be posted for days that
+        // have not happened yet — that would credit (or pay out) unearned money.
+        $postsThrough = $draft->period_end ?? Carbon::create($draft->year, 12, 31);
+
+        if ($postsThrough->copy()->startOfDay()->greaterThan(now()->startOfDay())) {
+            throw new \RuntimeException(sprintf(
+                'Interest for %s cannot be posted before %s: it covers days that have not been earned yet.',
+                $investment->reference,
+                $postsThrough->format('M j, Y')
+            ));
+        }
+
         return DB::transaction(function () use ($draft, $postedBy, $overrideAmount, $investment) {
             if ($draft->period_start && $draft->period_end) {
                 $overlapping = InvestmentTransaction::where('investment_id', $investment->id)
@@ -493,6 +506,11 @@ class InvestmentInterestService
             $draft->save();
 
             $running = (float) $draft->cl_balance;
+
+            if ($investment->paysInterestOut() && (float) $draft->credit > 0) {
+                app(InvestmentInterestPayoutService::class)->payOutPostedInterest($draft, $running);
+                $running = round($running - (float) $draft->credit, 2);
+            }
 
             $later = InvestmentTransaction::where('investment_id', $investment->id)
                 ->where('posted', true)
@@ -572,6 +590,12 @@ class InvestmentInterestService
             $pivot->edited_by = $editor->id;
             $pivot->edited_at = now();
             $reversal = str_starts_with((string) $reason, 'REVERSED:');
+            $linkedPayout = InvestmentInterestPayout::where('interest_transaction_id', $pivot->id)->lockForUpdate()->first();
+
+            if ($linkedPayout) {
+                app(InvestmentInterestPayoutService::class)->syncWithRevisedCredit($linkedPayout, $newCreditAmount, $editor, $reason);
+            }
+
             $pivot->auditAs(
                 $reversal ? 'interest_reversed' : 'interest_revised',
                 sprintf('Interest credit on %s %s from %s to %s', $pivot->investment?->reference, $reversal ? 'reversed' : 'revised', number_format($oldAmount, 2), number_format($newCreditAmount, 2)),

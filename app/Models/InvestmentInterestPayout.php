@@ -43,6 +43,15 @@ class InvestmentInterestPayout extends Model
         return $this->belongsTo(Investor::class);
     }
 
+    /**
+     * The posted interest credit this payout pays out, for an investment that pays
+     * its interest in cash. Null for a loan's scheduled payouts.
+     */
+    public function interestTransaction(): BelongsTo
+    {
+        return $this->belongsTo(InvestmentTransaction::class, 'interest_transaction_id');
+    }
+
     public function reviewedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'reviewed_by');

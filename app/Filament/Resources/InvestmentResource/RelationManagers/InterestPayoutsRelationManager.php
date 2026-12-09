@@ -23,7 +23,7 @@ class InterestPayoutsRelationManager extends RelationManager
     public static function canViewForRecord($ownerRecord, string $pageClass): bool
     {
         return $ownerRecord instanceof Investment
-            && $ownerRecord->capital_type === InvestmentCapitalType::loan;
+            && $ownerRecord->tracksInterestPayouts();
     }
 
     public function form(Form $form): Form
@@ -89,6 +89,7 @@ class InterestPayoutsRelationManager extends RelationManager
     protected function recordHistoricalPayoutAction(): Tables\Actions\Action
     {
         return Tables\Actions\Action::make('recordHistoricalPayout')
+            ->visible(fn () => $this->getOwnerRecord()->capital_type === InvestmentCapitalType::loan)
             ->label('Record Historical Payout')
             ->icon('heroicon-o-clock')
             ->color('warning')

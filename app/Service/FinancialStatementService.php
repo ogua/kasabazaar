@@ -285,7 +285,10 @@ class FinancialStatementService
             ->whereYear('date', $year)
             ->sum('credit'));
 
+        // Payouts of an investment's posted interest are already expensed above as
+        // the interest credit; only a loan's scheduled payouts are a separate cost.
         $add('EXP-LOAN-INTEREST', (float) InvestmentInterestPayout::whereIn('status', ['due', 'processing', 'paid', 'converted'])
+            ->whereNull('interest_transaction_id')
             ->whereYear('period_end', $year)
             ->sum('amount'));
 

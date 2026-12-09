@@ -32,9 +32,10 @@ class InvestorPortfolioSummaryService
         $loans = $investments->where('capital_type', InvestmentCapitalType::loan);
 
         // A loan's current_balance never moves — it doesn't compound, by design —
-        // so unlike an investment tranche, its interest earned/owed lives entirely
-        // in interestPayouts, not in (current_balance - principal_amount).
-        $loanPayouts = $loans->flatMap->interestPayouts;
+        // so its interest earned/owed lives entirely in interestPayouts. So does the
+        // interest of an investment set to pay out: each posting is moved off the
+        // balance into a payout, so it is not in (current_balance - principal_amount).
+        $loanPayouts = $investments->flatMap->interestPayouts;
 
         // 'converted' payouts are included here on purpose: that interest was earned,
         // it merely became principal in a successor tranche instead of being paid in

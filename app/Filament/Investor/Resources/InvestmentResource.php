@@ -107,7 +107,7 @@ class InvestmentResource extends Resource
 
                 Tables\Columns\TextColumn::make('interest_owed')
                     ->label('Interest Owed')
-                    ->state(fn (Investment $record) => $record->capital_type === InvestmentCapitalType::loan
+                    ->state(fn (Investment $record) => $record->tracksInterestPayouts()
                         ? $record->interestPayouts()
                             ->whereIn('status', ['due', 'processing'])
                             ->get()
@@ -115,11 +115,18 @@ class InvestmentResource extends Resource
                         : null)
                     ->money('USD')
                     ->placeholder('—')
-                    ->tooltip('Loan interest accrued but not yet paid to you.'),
+                    ->tooltip('Interest earned and owed to you in cash, but not yet paid.'),
 
                 Tables\Columns\TextColumn::make('capital_type')
                     ->label('Capital Type')
                     ->badge(),
+
+                Tables\Columns\TextColumn::make('interest_handling')
+                    ->label('Interest')
+                    ->state(fn (Investment $record) => $record->capital_type === InvestmentCapitalType::loan
+                        ? 'Paid out on schedule'
+                        : $record->interest_handling?->getLabel())
+                    ->toggleable(),
 
                 Tables\Columns\TextColumn::make('status')
                     ->badge(),

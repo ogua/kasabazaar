@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\InvestmentAgreementStatus;
 use App\Enums\InvestmentCapitalType;
+use App\Enums\InvestmentInterestHandling;
 use App\Enums\InvestmentPayoutFrequency;
 use App\Enums\InvestmentStatus;
 use App\Models\Concerns\Auditable;
@@ -26,7 +27,7 @@ class Investment extends Model
     protected static array $auditExcept = ['principal_amount_ghs', 'next_payout_due_date', 'last_interest_posted_through', 'last_interest_posted_year'];
 
     /** @var list<string> */
-    protected static array $auditHighRisk = ['principal_amount', 'exchange_rate_at_investment', 'contract_term_months', 'start_date', 'status', 'capital_type', 'payout_frequency', 'current_balance', 'investor_id'];
+    protected static array $auditHighRisk = ['principal_amount', 'exchange_rate_at_investment', 'contract_term_months', 'start_date', 'status', 'capital_type', 'interest_handling', 'payout_frequency', 'current_balance', 'investor_id'];
 
     protected $guarded = ['id'];
 
@@ -40,6 +41,7 @@ class Investment extends Model
         'exchange_rate_at_investment' => 'decimal:4',
         'status' => InvestmentStatus::class,
         'capital_type' => InvestmentCapitalType::class,
+        'interest_handling' => InvestmentInterestHandling::class,
         'agreement_status' => InvestmentAgreementStatus::class,
         'agreement_signed_at' => 'datetime',
         'agreement_finalized_at' => 'datetime',
@@ -176,6 +178,28 @@ class Investment extends Model
     public function withdrawalRequests(): HasMany
     {
         return $this->hasMany(InvestmentWithdrawalRequest::class);
+    }
+
+    /**
+     * A compounding investment whose posted interest is paid out in cash instead of
+     * being added to the balance. Loans pay in cash by their own schedule, so this
+     * is never true for a loan.
+     */
+    public function paysInterestOut(): bool
+    {
+        return $this->capital_type !== InvestmentCapitalType::loan
+            && $this->interest_handling === InvestmentInterestHandling::PayOut;
+    }
+
+    /**
+     * Whether this tranche's interest is tracked through interest payout rows: always
+     * for a loan, and for an investment that pays out or has paid out before.
+     */
+    public function tracksInterestPayouts(): bool
+    {
+        return $this->capital_type === InvestmentCapitalType::loan
+            || $this->paysInterestOut()
+            || $this->interestPayouts()->exists();
     }
 
     public function interestPayouts(): HasMany

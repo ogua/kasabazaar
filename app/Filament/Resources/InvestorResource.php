@@ -212,11 +212,10 @@ class InvestorResource extends Resource
                             ->money('USD'),
 
                         TextEntry::make('accrued_loan_interest')
-                            ->label('Accrued Loan Interest (Unpaid)')
-                            ->helperText('Interest earned on loan tranches but not yet paid out to the investor.')
+                            ->label('Unpaid Interest Payouts')
+                            ->helperText('Interest owed in cash and not yet paid: loan interest, and the interest of investments set to pay out.')
                             ->state(fn (Investor $record) => $record->investments()
                                 ->excludingConverted()
-                                ->where('capital_type', \App\Enums\InvestmentCapitalType::loan->value)
                                 ->with('interestPayouts')
                                 ->get()
                                 ->flatMap->interestPayouts

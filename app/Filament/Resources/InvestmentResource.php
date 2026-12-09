@@ -7,6 +7,7 @@ use App\Enums\InvestmentCapitalType;
 use App\Enums\InvestmentConversionDirection;
 use App\Enums\InvestmentConversionSourceMode;
 use App\Enums\InvestmentConversionStatus;
+use App\Enums\InvestmentInterestHandling;
 use App\Enums\InvestmentPayoutFrequency;
 use App\Enums\InvestmentStatus;
 use App\Enums\PaymentMethod;
@@ -76,6 +77,14 @@ class InvestmentResource extends Resource
                         ->required()
                         ->live()
                         ->helperText('Investment: the investor holds a stake and earns returns, compounding annually. Loan: the company owes this back to the lender under loan terms, paid out as periodic cash interest below.'),
+
+                    Forms\Components\Radio::make('interest_handling')
+                        ->label('Interest Handling')
+                        ->options(InvestmentInterestHandling::class)
+                        ->default(InvestmentInterestHandling::Compound)
+                        ->required()
+                        ->visible(fn (Get $get) => ! in_array($get('capital_type'), [InvestmentCapitalType::loan, InvestmentCapitalType::loan->value], true))
+                        ->helperText('Applies to interest posted from now on. Interest already posted stays where it is.'),
 
                     Forms\Components\Select::make('payout_frequency')
                         ->label('Interest Payout Frequency')
@@ -221,7 +230,7 @@ class InvestmentResource extends Resource
 
                 Tables\Columns\TextColumn::make('interest_owed')
                     ->label('Interest Owed')
-                    ->state(fn (Investment $record) => $record->capital_type === InvestmentCapitalType::loan
+                    ->state(fn (Investment $record) => $record->tracksInterestPayouts()
                         ? $record->interestPayouts()
                             ->whereIn('status', ['due', 'processing'])
                             ->get()
@@ -229,7 +238,7 @@ class InvestmentResource extends Resource
                         : null)
                     ->money('USD')
                     ->placeholder('—')
-                    ->tooltip('Loan interest accrued but not yet paid to the lender.')
+                    ->tooltip('Interest owed in cash but not yet paid: the scheduled interest of a loan, or an investment set to pay its interest out.')
                     ->toggleable(),
 
                 Tables\Columns\TextColumn::make('rate')
@@ -701,9 +710,10 @@ class InvestmentResource extends Resource
                     Forms\Components\DatePicker::make('period_end')
                         ->label('To')
                         ->afterOrEqual('period_start')
+                        ->maxDate(now()->startOfDay())
                         ->live()
                         ->required()
-                        ->helperText('Interest is posted for exactly this range only — nothing before or after it is calculated or added.'),
+                        ->helperText('Interest is posted for exactly this range only — nothing before or after it is calculated or added. It cannot run past today: interest is only posted for days already earned.'),
 
                     Forms\Components\TextInput::make('rate')
                         ->label('Annual Rate')

@@ -135,14 +135,20 @@ class InvestorInvestmentController extends InvestorBaseController
             // and account statement, so the figure is identical everywhere it's shown.
             $result = app(InvestmentInterestService::class)->valuationAsOf($investment, $investment->defaultAsOfDate());
 
+            // An investment set to pay out has its posted interest in payout rows too.
+            $payouts = $investment->interestPayouts->filter(fn ($p) => in_array($p->status->value, ['due', 'processing', 'paid'], true));
+            $tracksPayouts = $investment->paysInterestOut() || $payouts->isNotEmpty();
+
             $valuation = [
                 'capital_type' => 'investment',
                 'principal' => $result['principal'],
                 'interest_earned_total' => $result['interest_earned_total'],
                 'compounded_balance' => $result['compounded_balance'],
-                'interest_accrued_total' => null,
-                'interest_paid_total' => null,
-                'interest_owed' => null,
+                'interest_accrued_total' => $tracksPayouts ? round((float) $payouts->sum('amount'), 2) : null,
+                'interest_paid_total' => $tracksPayouts ? round((float) $payouts->sum('amount_paid'), 2) : null,
+                'interest_owed' => $tracksPayouts
+                    ? round((float) $payouts->sum(fn ($p) => (float) $p->amount - (float) $p->amount_paid), 2)
+                    : null,
                 'as_of' => $result['as_of']->toDateString(),
             ];
         }

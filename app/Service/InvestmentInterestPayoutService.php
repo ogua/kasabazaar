@@ -2,6 +2,7 @@
 
 namespace App\Service;
 
+use App\Enums\InvestmentCapitalType;
 use App\Enums\InvestmentInterestPayoutStatus;
 use App\Enums\InvestmentTransactionType;
 use App\Models\Investment;
@@ -14,10 +15,11 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Handles periodic cash interest payouts for capital_type=loan investments — a
- * distinct pipeline from InvestmentInterestService because loan interest is always
- * simple interest on the flat principal_amount, paid out in cash, and must never
- * fold into current_balance (unlike compounding interest_credit postings).
+ * Handles cash interest payouts. A loan's payouts are scheduled here — simple
+ * interest on the flat principal_amount that never folds into current_balance. An
+ * investment set to pay its interest out gets one payout per posting instead: the
+ * interest is credited by InvestmentInterestService, then moved off the balance into
+ * a due payout by payOutPostedInterest().
  */
 class InvestmentInterestPayoutService
 {
@@ -211,7 +213,7 @@ class InvestmentInterestPayoutService
                 'period_start' => $payout->period_start,
                 'period_end' => $payout->period_end,
                 'rate_applied' => $payout->rate_applied,
-                'op_balance' => $investment->principal_amount,
+                'op_balance' => $this->memoOpeningBalance($investment),
                 'debit' => $amount,
                 'credit' => $amount,
                 'posted' => true,
@@ -285,7 +287,7 @@ class InvestmentInterestPayoutService
                 'period_start' => $payout->period_start,
                 'period_end' => $payout->period_end,
                 'rate_applied' => $payout->rate_applied,
-                'op_balance' => $investment->principal_amount,
+                'op_balance' => $this->memoOpeningBalance($investment),
                 'debit' => -$amount,
                 'credit' => -$amount,
                 'posted' => true,
@@ -337,7 +339,7 @@ class InvestmentInterestPayoutService
                     'period_start' => $payout->period_start,
                     'period_end' => $payout->period_end,
                     'rate_applied' => $payout->rate_applied,
-                    'op_balance' => $investment->principal_amount,
+                    'op_balance' => $this->memoOpeningBalance($investment),
                     'debit' => -$amountPaid,
                     'credit' => -$amountPaid,
                     'posted' => true,
@@ -367,5 +369,107 @@ class InvestmentInterestPayoutService
 
             return $payout->fresh();
         });
+    }
+
+    /**
+     * Move a just-posted interest credit off the balance of an investment that pays
+     * its interest out, into a due payout staff can pay. Writes the interest_payout
+     * ledger row (dated with the credit, so the next accrual starts from the balance
+     * without it) and the payout that points back at the credit.
+     */
+    public function payOutPostedInterest(InvestmentTransaction $credit, float $balanceAfterCredit): InvestmentInterestPayout
+    {
+        $investment = $credit->investment;
+        $amount = round((float) $credit->credit, 2);
+        $creditDate = Carbon::parse($credit->date)->startOfDay();
+        $periodLabel = $credit->period_start && $credit->period_end
+            ? $credit->period_start->format('M j, Y').' – '.$credit->period_end->format('M j, Y')
+            : (string) $credit->year;
+
+        $payout = InvestmentInterestPayout::create([
+            'investment_id' => $investment->id,
+            'investor_id' => $investment->investor_id,
+            'interest_transaction_id' => $credit->id,
+            'period_start' => $credit->period_start?->toDateString() ?? Carbon::create($credit->year, 1, 1)->toDateString(),
+            'period_end' => $credit->period_end?->toDateString() ?? $creditDate->toDateString(),
+            'due_date' => $creditDate->max(now()->startOfDay())->toDateString(),
+            'principal_balance' => $credit->op_balance,
+            'rate_applied' => $credit->rate_applied,
+            'amount' => $amount,
+            'status' => InvestmentInterestPayoutStatus::due->value,
+        ]);
+
+        InvestmentTransaction::create([
+            'investment_id' => $investment->id,
+            'investor_id' => $investment->investor_id,
+            'date' => $creditDate->toDateString(),
+            'type' => InvestmentTransactionType::interest_payout->value,
+            'period_start' => $credit->period_start,
+            'period_end' => $credit->period_end,
+            'rate_applied' => $credit->rate_applied,
+            'op_balance' => $balanceAfterCredit,
+            'debit' => $amount,
+            'credit' => 0,
+            'posted' => true,
+            'posted_by' => $credit->posted_by,
+            'posted_at' => now(),
+            'reference_id' => $payout->id,
+            'description' => "Interest for {$periodLabel} set aside for cash payout",
+        ]);
+
+        return $payout;
+    }
+
+    /**
+     * Keep the payout of a pay-out posting in step when its interest credit is
+     * revised or reversed: the set-aside ledger row always follows the credit, and a
+     * still-due payout takes the new amount (or is skipped at zero). Interest that has
+     * already been paid, or rolled into a conversion, cannot change underneath that
+     * payment, so it is refused until the payout is reversed.
+     */
+    public function syncWithRevisedCredit(InvestmentInterestPayout $payout, float $newAmount, User $editor, ?string $reason = null): void
+    {
+        if (in_array($payout->status, [InvestmentInterestPayoutStatus::processing, InvestmentInterestPayoutStatus::paid, InvestmentInterestPayoutStatus::converted], true)) {
+            throw new \RuntimeException(sprintf(
+                'This interest has already been %s as a cash payout. Reverse that payout under Interest Payouts before changing the interest.',
+                $payout->status === InvestmentInterestPayoutStatus::converted ? 'rolled into a conversion' : 'paid (or is being paid)'
+            ));
+        }
+
+        $newAmount = round($newAmount, 2);
+
+        InvestmentTransaction::where('reference_id', $payout->id)
+            ->where('type', InvestmentTransactionType::interest_payout->value)
+            ->where('debit', '>', 0)
+            ->get()
+            ->each(function (InvestmentTransaction $setAside) use ($newAmount) {
+                $setAside->debit = $newAmount;
+                $setAside->save();
+            });
+
+        if ($payout->status !== InvestmentInterestPayoutStatus::due) {
+            return;
+        }
+
+        $note = sprintf('Amount changed from %s to %s by %s on %s%s', number_format((float) $payout->amount, 2), number_format($newAmount, 2), $editor->name, now()->toDateTimeString(), $reason ? ": {$reason}" : '');
+
+        $payout->update(array_filter([
+            'amount' => $newAmount,
+            'status' => $newAmount <= 0 ? InvestmentInterestPayoutStatus::skipped->value : null,
+            'notes' => trim(($payout->notes ?? '')."\n".$note),
+            'reviewed_by' => $newAmount <= 0 ? $editor->id : null,
+            'reviewed_at' => $newAmount <= 0 ? now() : null,
+        ], fn ($value) => $value !== null));
+    }
+
+    /**
+     * The balance a cash-only memo row (debit = credit) records: a loan's flat
+     * principal, or an investment's running balance.
+     */
+    protected function memoOpeningBalance(Investment $investment): float
+    {
+        return $investment->capital_type === InvestmentCapitalType::loan
+            ? (float) $investment->principal_amount
+            : (float) $investment->current_balance;
     }
 }

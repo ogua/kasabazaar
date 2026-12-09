@@ -75,6 +75,15 @@ class EditInvestment extends EditRecord
                 $record = $this->record;
                 $editor = auth()->user();
 
+                // Payouts first: the interest of an investment set to pay out cannot be
+                // reversed while its payout still stands as paid.
+                $payoutService = app(InvestmentInterestPayoutService::class);
+                foreach ($record->interestPayouts()
+                    ->whereIn('status', [InvestmentInterestPayoutStatus::processing->value, InvestmentInterestPayoutStatus::paid->value])
+                    ->get() as $payout) {
+                    $payoutService->reversePayout($payout, $editor, $data['reason']);
+                }
+
                 $interestService = app(InvestmentInterestService::class);
                 foreach ($record->transactions()
                     ->where('type', InvestmentTransactionType::interest_credit->value)
@@ -82,13 +91,6 @@ class EditInvestment extends EditRecord
                     ->where('credit', '>', 0)
                     ->get() as $transaction) {
                     $interestService->reverseInterestCredit($transaction, $editor, $data['reason']);
-                }
-
-                $payoutService = app(InvestmentInterestPayoutService::class);
-                foreach ($record->interestPayouts()
-                    ->whereIn('status', [InvestmentInterestPayoutStatus::processing->value, InvestmentInterestPayoutStatus::paid->value])
-                    ->get() as $payout) {
-                    $payoutService->reversePayout($payout, $editor, $data['reason']);
                 }
 
                 $record->update([
