@@ -10,6 +10,8 @@
     $market = collect(config('group.companies'))->firstWhere('key', 'kasarose-market');
     $marketCart = $embed('site/'.$market['symbol']);
     $signature = $embed('images/shipping-signature.png');
+    $cashAppLogo = $embed('images/cash-app.png');
+    $zelleLogo = $embed('images/zelle.png');
 
     $total = (float) $shipping->total;
     $amountPaid = (float) $shipping->payments->sum('amount');
@@ -310,11 +312,31 @@
         }
 
         .methods-title {
-            font-size: 10.5pt;
+            font-size: 11pt;
             font-weight: bold;
             color: #003151;
             text-transform: uppercase;
-            margin-bottom: 6pt;
+            text-align: center;
+            margin-bottom: 8pt;
+        }
+
+        .methods-grid {
+            width: 100%;
+        }
+
+        .methods-grid td {
+            width: 50%;
+            vertical-align: top;
+        }
+
+        .methods-grid td.method-divider {
+            border-left: 0.75pt solid #d1d5db;
+            padding-left: 12pt;
+        }
+
+        .method-logo {
+            height: 22pt;
+            margin-bottom: 4pt;
         }
 
         .method-name {
@@ -325,9 +347,13 @@
         }
 
         .method-line {
-            font-size: 8pt;
-            color: #374151;
+            font-size: 9.5pt;
+            color: #1f2937;
             margin-bottom: 3pt;
+        }
+
+        .method-line a {
+            color: #1d4ed8;
         }
 
         .late-payment {
@@ -342,6 +368,9 @@
 
         .late-payment .method-line {
             margin-bottom: 0;
+            color: #dc2626;
+            font-size: 10.5pt;
+            font-weight: bold;
         }
 
         .track-box {
@@ -551,6 +580,25 @@
                 .card-gap {
                     height: 10px;
                 }
+
+                /* The rule above stacks every cell inside the cards; Cash App and Zelle stay side by side. */
+                .cards .methods-grid {
+                    display: table;
+                    width: 100% !important;
+                }
+
+                .cards .methods-grid tbody {
+                    display: table-row-group;
+                }
+
+                .cards .methods-grid tr {
+                    display: table-row;
+                }
+
+                .cards .methods-grid td {
+                    display: table-cell;
+                    width: 50% !important;
+                }
             }
 
             @media print {
@@ -748,17 +796,26 @@
             <td class="card-gap"></td>
             <td class="card card-grey">
                 <div class="methods-title">Payment Methods</div>
-                <table>
+                <table class="methods-grid">
                     <tr>
-                        <td style="width: 50%;">
-                            <div class="method-name">Cash App</div>
-                            <div class="method-line">Rose Adel <span class="dot">&bull;</span> $KasaBazaar1</div>
-                            <div class="method-line">(317) 774-6913</div>
-                        </td>
                         <td>
-                            <div class="method-name">Zelle</div>
+                            @if ($cashAppLogo)
+                                <img src="{{ $cashAppLogo }}" alt="Cash App" class="method-logo">
+                            @else
+                                <div class="method-name">Cash App</div>
+                            @endif
+                            <div class="method-line">Rose Adel</div>
+                            <div class="method-line">$KasaBazaar1</div>
+                            <div class="method-line"><a href="tel:+13177746913">(317) 774-6913</a></div>
+                        </td>
+                        <td class="method-divider">
+                            @if ($zelleLogo)
+                                <img src="{{ $zelleLogo }}" alt="Zelle" class="method-logo">
+                            @else
+                                <div class="method-name">Zelle</div>
+                            @endif
                             <div class="method-line">Kasabazaar</div>
-                            <div class="method-line">(317) 774-6913</div>
+                            <div class="method-line"><a href="tel:+13177746913">(317) 774-6913</a></div>
                         </td>
                     </tr>
                 </table>
