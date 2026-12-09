@@ -102,7 +102,7 @@ class InvestmentResource extends Resource
                     ->label('Current Value')
                     ->money('USD')
                     ->tooltip(fn (Investment $record) => $record->capital_type === InvestmentCapitalType::loan
-                        ? 'Principal only — a loan\'s balance never compounds. See Interest Owed for accrued interest.'
+                        ? 'Outstanding principal: a loan never compounds, and its balance falls as principal instalments are repaid. See Interest Owed for unpaid interest.'
                         : null),
 
                 Tables\Columns\TextColumn::make('interest_owed')

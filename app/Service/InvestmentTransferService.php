@@ -155,7 +155,7 @@ class InvestmentTransferService
             throw new \RuntimeException("Only a due payout can be sent via Paystack; this one is {$payout->status->value}.");
         }
 
-        $amount = round((float) $payout->amount - (float) $payout->amount_paid, 2);
+        $amount = $payout->totalOutstanding();
 
         if ($amount <= 0) {
             throw new \RuntimeException('Nothing is left to pay on this payout.');
@@ -199,7 +199,7 @@ class InvestmentTransferService
             return;
         }
 
-        $amount = (float) $payout->amount - (float) $payout->amount_paid;
+        $amount = $payout->totalOutstanding();
 
         app(InvestmentInterestPayoutService::class)->recordPayment(
             $payout,

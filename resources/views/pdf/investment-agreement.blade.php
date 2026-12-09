@@ -80,7 +80,7 @@
                 <p>
                     The parties expressly agree that the funds described in this Agreement constitute a loan from the
                     Lender to the Company, repayable on the terms stated herein. The Lender shall be entitled only to
-                    repayment of principal at the Maturity Date and the periodic interest payments described herein.
+                    repayment of principal {{ $investment->repaysPrincipalInInstalments() ? 'in the instalments' : 'at the Maturity Date' }} and the periodic interest payments described herein.
                     This Agreement is intended to create a debtor-creditor relationship between the Company and the
                     Lender and shall not be construed as the purchase of membership interests, shares, partnership
                     interests, or any other form of equity ownership in the Company.

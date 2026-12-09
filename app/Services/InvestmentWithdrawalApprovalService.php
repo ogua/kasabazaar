@@ -81,9 +81,13 @@ class InvestmentWithdrawalApprovalService
      */
     public function requestLoanPrincipalRepayment(Investment $investment): ?InvestmentWithdrawalRequest
     {
+        // A loan repaid in instalments clears its principal with its final scheduled
+        // payment, so there is no lump sum left to request at maturity.
         if ($investment->capital_type !== InvestmentCapitalType::loan
             || $investment->status !== InvestmentStatus::active
-            || ! $investment->isContractDue()) {
+            || ! $investment->isContractDue()
+            || $investment->repaysPrincipalInInstalments()
+            || (float) $investment->current_balance <= 0) {
             return null;
         }
 

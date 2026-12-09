@@ -93,6 +93,12 @@ class InvestorInvestmentController extends InvestorBaseController
             'rate_applied' => (float) $payout->rate_applied,
             'amount' => (float) $payout->amount,
             'amount_paid' => (float) $payout->amount_paid,
+            'kind' => $payout->kind?->value,
+            'kind_label' => $payout->kind?->getLabel(),
+            'principal_due' => (float) $payout->principal_due,
+            'principal_paid' => (float) $payout->principal_paid,
+            'total_due' => $payout->totalDue(),
+            'outstanding' => $payout->totalOutstanding(),
             'status' => $payout->status->value,
             'status_label' => $payout->status->getLabel(),
             'paid_at' => $payout->paid_at?->toDateString(),
@@ -124,6 +130,8 @@ class InvestorInvestmentController extends InvestorBaseController
                 'interest_accrued_total' => round((float) $payouts->sum('amount'), 2),
                 'interest_paid_total' => round((float) $payouts->sum('amount_paid'), 2),
                 'interest_owed' => round((float) $unpaidPayouts->sum(fn ($p) => (float) $p->amount - (float) $p->amount_paid), 2),
+                'principal_repaid' => round((float) $payouts->sum('principal_paid'), 2),
+                'principal_outstanding' => (float) $investment->current_balance,
                 'as_of' => now()->toDateString(),
             ];
         } else {

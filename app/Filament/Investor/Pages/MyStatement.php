@@ -2,6 +2,7 @@
 
 namespace App\Filament\Investor\Pages;
 
+use App\Enums\InvestmentCapitalType;
 use App\Models\Investor;
 use App\Service\InvestmentInterestService;
 use App\Service\InvestmentStatementService;
@@ -22,7 +23,11 @@ class MyStatement extends Page
 
     public function getInvestor(): Investor
     {
-        return Investor::with(['investments.transactions', 'investments.withdrawalRequests'])
+        return Investor::with([
+            'investments.transactions',
+            'investments.withdrawalRequests',
+            'investments.interestPayouts' => fn ($query) => $query->whereIn('status', ['due', 'processing', 'paid', 'converted'])->orderBy('due_date'),
+        ])
             ->findOrFail(auth()->user()->investor_id);
     }
 
@@ -43,9 +48,18 @@ class MyStatement extends Page
         $investor = $this->getInvestor();
         $asOfDate = $investor->defaultAsOfDate();
 
+        // A loan does not compound: its value is its outstanding principal, and the
+        // interest it has earned is in its payouts, not in a projected accrual.
         return $investor->investments
             ->reject(fn ($investment) => $investment->isConverted())
-            ->mapWithKeys(fn ($investment) => [$investment->id => $interestService->valuationAsOf($investment, $asOfDate)])
+            ->mapWithKeys(fn ($investment) => [$investment->id => $investment->capital_type === InvestmentCapitalType::loan
+                ? [
+                    'principal' => (float) $investment->principal_amount,
+                    'interest_earned_total' => round((float) $investment->interestPayouts->sum('amount'), 2),
+                    'compounded_balance' => (float) $investment->current_balance,
+                    'as_of' => $asOfDate,
+                ]
+                : $interestService->valuationAsOf($investment, $asOfDate)])
             ->toArray();
     }
 

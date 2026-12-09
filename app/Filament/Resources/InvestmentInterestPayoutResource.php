@@ -81,13 +81,29 @@ class InvestmentInterestPayoutResource extends Resource
                             ->disabled(),
 
                         Forms\Components\TextInput::make('amount')
+                            ->label('Interest')
                             ->numeric()
                             ->prefix('USD')
                             ->disabled(),
 
                         Forms\Components\TextInput::make('amount_paid')
+                            ->label('Interest Paid')
                             ->numeric()
                             ->prefix('USD')
+                            ->disabled(),
+
+                        Forms\Components\TextInput::make('principal_due')
+                            ->label('Principal Instalment')
+                            ->numeric()
+                            ->prefix('USD')
+                            ->visible(fn (?InvestmentInterestPayout $record) => (float) $record?->principal_due > 0)
+                            ->disabled(),
+
+                        Forms\Components\TextInput::make('principal_paid')
+                            ->label('Principal Paid')
+                            ->numeric()
+                            ->prefix('USD')
+                            ->visible(fn (?InvestmentInterestPayout $record) => (float) $record?->principal_due > 0)
                             ->disabled(),
 
                         Forms\Components\Textarea::make('notes')
@@ -120,16 +136,35 @@ class InvestmentInterestPayoutResource extends Resource
                     ->color(fn (InvestmentInterestPayout $record) => $record->due_date->isPast() && $record->status->value === 'due' ? 'danger' : null)
                     ->sortable(),
 
+                Tables\Columns\TextColumn::make('kind')
+                    ->badge()
+                    ->toggleable(),
+
                 Tables\Columns\TextColumn::make('amount')
+                    ->label('Interest')
                     ->money('USD'),
 
-                Tables\Columns\TextColumn::make('amount_paid')
+                Tables\Columns\TextColumn::make('principal_due')
+                    ->label('Principal')
+                    ->money('USD')
+                    ->placeholder('—')
+                    ->formatStateUsing(fn ($state) => (float) $state > 0 ? $state : null)
+                    ->toggleable(),
+
+                Tables\Columns\TextColumn::make('total_paid')
                     ->label('Paid')
+                    ->state(fn (InvestmentInterestPayout $record) => round((float) $record->amount_paid + (float) $record->principal_paid, 2))
                     ->money('USD')
                     ->toggleable(),
 
+                Tables\Columns\TextColumn::make('outstanding')
+                    ->label('Outstanding')
+                    ->state(fn (InvestmentInterestPayout $record) => $record->totalOutstanding())
+                    ->money('USD'),
+
                 Tables\Columns\TextColumn::make('status')
                     ->badge()
+                    ->formatStateUsing(fn (InvestmentInterestPayout $record) => $record->statusLabel())
                     ->sortable(),
             ])
             ->filters([
@@ -155,8 +190,17 @@ class InvestmentInterestPayoutResource extends Resource
                             ->prefix('USD')
                             ->required()
                             ->minValue(0.01)
-                            ->maxValue(fn (InvestmentInterestPayout $record) => round((float) $record->amount - (float) $record->amount_paid, 2))
-                            ->default(fn (InvestmentInterestPayout $record) => (float) $record->amount - (float) $record->amount_paid),
+                            ->maxValue(fn (InvestmentInterestPayout $record) => $record->totalOutstanding())
+                            ->default(fn (InvestmentInterestPayout $record) => $record->totalOutstanding())
+                            ->helperText(fn (InvestmentInterestPayout $record) => (float) $record->principal_due > 0
+                                ? 'Applied to the interest first, then to the principal instalment.'
+                                : null),
+
+                        Forms\Components\DatePicker::make('paid_on')
+                            ->label('Date Paid')
+                            ->default(now())
+                            ->maxDate(now())
+                            ->required(),
 
                         Forms\Components\Select::make('payout_gateway')
                             ->label('Payout Method')

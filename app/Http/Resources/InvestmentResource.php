@@ -75,6 +75,9 @@ class InvestmentResource extends JsonResource
             'last_interest_posted_through' => $this->last_interest_posted_through?->toDateString(),
             'payout_frequency' => $this->payout_frequency?->value,
             'payout_frequency_label' => $this->payout_frequency?->getLabel(),
+            // Loan principal repaid with each scheduled payment; null when the whole
+            // principal is repaid at maturity.
+            'principal_per_period' => $isLoan && $this->principal_per_period !== null ? (float) $this->principal_per_period : null,
             'next_payout_due_date' => $isLoan ? $this->next_payout_due_date?->toDateString() : null,
             ...$this->currentRate(),
             'interest_accrued_total' => $tracksPayouts ? round((float) $payouts->sum('amount'), 2) : null,

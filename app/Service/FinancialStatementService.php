@@ -285,10 +285,10 @@ class FinancialStatementService
             ->whereYear('date', $year)
             ->sum('credit'));
 
-        // Payouts of an investment's posted interest are already expensed above as
-        // the interest credit; only a loan's scheduled payouts are a separate cost.
+        // Posted-interest and carried-over payouts pay out interest already expensed
+        // above as an interest credit; only a loan's scheduled payouts are a new cost.
         $add('EXP-LOAN-INTEREST', (float) InvestmentInterestPayout::whereIn('status', ['due', 'processing', 'paid', 'converted'])
-            ->whereNull('interest_transaction_id')
+            ->where('kind', 'scheduled')
             ->whereYear('period_end', $year)
             ->sum('amount'));
 
@@ -492,9 +492,10 @@ class FinancialStatementService
             ->where('capital_type', InvestmentCapitalType::investment)
             ->sum('current_balance'));
 
+        // Outstanding principal: a loan repaid in instalments owes less each period.
         $add('LIA-INVESTOR-LOANS', (float) $liveInvestments
             ->where('capital_type', InvestmentCapitalType::loan)
-            ->sum('principal_amount'));
+            ->sum('current_balance'));
 
         $add('LIA-INVESTOR-INTEREST', (float) InvestmentInterestPayout::whereIn('investment_id', $liveInvestments->pluck('id'))
             ->whereIn('status', ['due', 'processing'])

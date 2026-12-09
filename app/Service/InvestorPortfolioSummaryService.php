@@ -54,8 +54,10 @@ class InvestorPortfolioSummaryService
         // any loan interest accrued but not yet paid out. Interest already paid to
         // the investor is deliberately excluded — that cash has already left the
         // company and is no longer part of what's outstanding.
+        // A loan's current_balance is its outstanding principal: equal to
+        // principal_amount until instalments start repaying it.
         $totalCurrentValue = $investmentTranches->sum('current_balance')
-            + $loans->sum('principal_amount')
+            + $loans->sum('current_balance')
             + $loanInterestUnpaid;
 
         $totalInterestEarned = ($investmentTranches->sum('current_balance') - $investmentTranches->sum('principal_amount'))

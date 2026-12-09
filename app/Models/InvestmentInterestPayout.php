@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\InvestmentInterestPayoutKind;
 use App\Enums\InvestmentInterestPayoutStatus;
 use App\Models\Concerns\Auditable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -27,11 +28,53 @@ class InvestmentInterestPayout extends Model
         'paid_at' => 'date',
         'reviewed_at' => 'datetime',
         'status' => InvestmentInterestPayoutStatus::class,
+        'kind' => InvestmentInterestPayoutKind::class,
+        'principal_due' => 'decimal:2',
+        'principal_paid' => 'decimal:2',
         'principal_balance' => 'decimal:2',
         'rate_applied' => 'decimal:2',
         'amount' => 'decimal:2',
         'amount_paid' => 'decimal:2',
     ];
+
+    public function interestOutstanding(): float
+    {
+        return max(round((float) $this->amount - (float) $this->amount_paid, 2), 0.0);
+    }
+
+    public function principalOutstanding(): float
+    {
+        return max(round((float) $this->principal_due - (float) $this->principal_paid, 2), 0.0);
+    }
+
+    /**
+     * Everything still owed on this payout: unpaid interest plus any loan principal
+     * instalment due with it.
+     */
+    public function totalOutstanding(): float
+    {
+        return round($this->interestOutstanding() + $this->principalOutstanding(), 2);
+    }
+
+    /**
+     * The status as the investor should read it: a payout paid in parts by hand is
+     * "Partly paid", not "Processing" (which means a transfer is on its way).
+     */
+    public function statusLabel(): string
+    {
+        if ($this->status === InvestmentInterestPayoutStatus::processing
+            && blank($this->paystack_transfer_code)
+            && ((float) $this->amount_paid + (float) $this->principal_paid) > 0) {
+            return 'Partly paid';
+        }
+
+        return (string) $this->status->getLabel();
+    }
+
+    public function totalDue(): float
+    {
+        return round((float) $this->amount + (float) $this->principal_due, 2);
+    }
 
     public function investment(): BelongsTo
     {

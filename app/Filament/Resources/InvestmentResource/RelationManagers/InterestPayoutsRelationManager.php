@@ -48,19 +48,39 @@ class InterestPayoutsRelationManager extends RelationManager
                     ->label('Rate')
                     ->suffix('%'),
 
+                Tables\Columns\TextColumn::make('kind')
+                    ->badge()
+                    ->toggleable(),
+
                 Tables\Columns\TextColumn::make('amount')
+                    ->label('Interest')
                     ->money('USD'),
 
-                Tables\Columns\TextColumn::make('amount_paid')
+                Tables\Columns\TextColumn::make('principal_due')
+                    ->label('Principal')
+                    ->money('USD')
+                    ->formatStateUsing(fn ($state) => (float) $state > 0 ? $state : null)
+                    ->placeholder('—')
+                    ->visible(fn () => $this->getOwnerRecord()->repaysPrincipalInInstalments()),
+
+                Tables\Columns\TextColumn::make('total_paid')
                     ->label('Paid')
+                    ->state(fn ($record) => round((float) $record->amount_paid + (float) $record->principal_paid, 2))
+                    ->money('USD'),
+
+                Tables\Columns\TextColumn::make('outstanding')
+                    ->label('Outstanding')
+                    ->state(fn ($record) => $record->totalOutstanding())
                     ->money('USD'),
 
                 Tables\Columns\TextColumn::make('status')
-                    ->badge(),
+                    ->badge()
+                    ->formatStateUsing(fn ($record) => $record->statusLabel()),
             ])
             ->defaultSort('due_date', 'desc')
             ->headerActions([
                 $this->recordHistoricalPayoutAction(),
+                $this->addCarriedOverInterestAction(),
             ])
             ->actions([
                 Tables\Actions\ViewAction::make()
@@ -74,6 +94,58 @@ class InterestPayoutsRelationManager extends RelationManager
     public function isReadOnly(): bool
     {
         return true;
+    }
+
+    /**
+     * Interest the company owes from an earlier arrangement, such as an investment's
+     * accrued interest when its capital became this loan. It has no schedule: staff
+     * pay it in parts with Record Payment as funds allow.
+     */
+    protected function addCarriedOverInterestAction(): Tables\Actions\Action
+    {
+        return Tables\Actions\Action::make('addCarriedOverInterest')
+            ->label('Add Interest Carried Over')
+            ->icon('heroicon-o-plus-circle')
+            ->color('gray')
+            ->visible(fn () => $this->getOwnerRecord()->capital_type === InvestmentCapitalType::loan)
+            ->modalDescription('Records interest already earned (and already counted as interest cost) that the company still owes in cash. It is paid in parts with Record Payment, as funds allow.')
+            ->form([
+                Forms\Components\TextInput::make('amount')
+                    ->label('Interest Owed')
+                    ->numeric()
+                    ->prefix('USD')
+                    ->minValue(0.01)
+                    ->required(),
+
+                Forms\Components\DatePicker::make('period_start')
+                    ->label('Earned From')
+                    ->required(),
+
+                Forms\Components\DatePicker::make('period_end')
+                    ->label('Earned To')
+                    ->afterOrEqual('period_start')
+                    ->required(),
+
+                Forms\Components\Textarea::make('notes')
+                    ->placeholder('e.g. Interest earned on INV-2024-… before it became this loan.')
+                    ->columnSpanFull(),
+            ])
+            ->action(function (array $data) {
+                try {
+                    app(InvestmentInterestPayoutService::class)->recordCarriedOverInterest(
+                        $this->getOwnerRecord(),
+                        (float) $data['amount'],
+                        \Carbon\Carbon::parse($data['period_start']),
+                        \Carbon\Carbon::parse($data['period_end']),
+                        auth()->user(),
+                        $data['notes'] ?? null,
+                    );
+
+                    Notification::make()->title('Interest carried over recorded')->success()->send();
+                } catch (\Throwable $e) {
+                    Notification::make()->title('Could not record the interest')->body($e->getMessage())->danger()->send();
+                }
+            });
     }
 
     /**
@@ -151,6 +223,12 @@ class InterestPayoutsRelationManager extends RelationManager
                         ->maxLength(255)
                         ->visible(fn (Get $get) => $get('mark_as_paid')),
 
+                    Forms\Components\DatePicker::make('paid_on')
+                        ->label('Date Paid')
+                        ->maxDate(now())
+                        ->visible(fn (Get $get) => $get('mark_as_paid'))
+                        ->required(fn (Get $get) => $get('mark_as_paid')),
+
                     Forms\Components\FileUpload::make('receipt_path')
                         ->label('Transfer Confirmation')
                         ->directory('investment-interest-payout-receipts')
@@ -170,7 +248,7 @@ class InterestPayoutsRelationManager extends RelationManager
                 $row = $schedule[(int) $data['period_index']];
 
                 try {
-                    $payout = $payoutService->generateDue($investment, $row['period_start'], $row['period_end'], $row['due_date']);
+                    $payout = $payoutService->generateDue($investment, $row['period_start'], $row['period_end'], $row['due_date'], $row['principal']);
 
                     if (filled($data['notes'] ?? null)) {
                         $payout->update(['notes' => $data['notes']]);

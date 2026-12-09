@@ -78,10 +78,36 @@
                             <div class="label">Total Interest Paid</div>
                             <div class="value">${{ number_format($investment->interestPayouts->sum('amount_paid'), 2) }}</div>
                         </div>
-                        <div class="row">
-                            <div class="label">Principal (due in full at maturity)</div>
-                            <div class="value">${{ number_format($investment->principal_amount, 2) }}</div>
-                        </div>
+                        @if ($investment->repaysPrincipalInInstalments())
+                            <div class="row">
+                                <div class="label">Original Principal</div>
+                                <div class="value">${{ number_format($investment->principal_amount, 2) }}</div>
+                            </div>
+                            <div class="row">
+                                <div class="label">Principal Repaid</div>
+                                <div class="value">${{ number_format($investment->interestPayouts->sum('principal_paid'), 2) }}</div>
+                            </div>
+                            <div class="row">
+                                <div class="label">Outstanding Principal</div>
+                                <div class="value">${{ number_format($investment->current_balance, 2) }}</div>
+                            </div>
+                        @else
+                            <div class="row">
+                                <div class="label">Principal (due in full at maturity)</div>
+                                <div class="value">${{ number_format($investment->principal_amount, 2) }}</div>
+                            </div>
+                        @endif
+                        @php
+                            $carriedOverOwed = $investment->interestPayouts
+                                ->filter(fn ($payout) => $payout->kind === \App\Enums\InvestmentInterestPayoutKind::CarriedOver)
+                                ->sum(fn ($payout) => $payout->interestOutstanding());
+                        @endphp
+                        @if ($carriedOverOwed > 0)
+                            <div class="row">
+                                <div class="label">Interest Carried Over, Still Owed</div>
+                                <div class="value">${{ number_format($carriedOverOwed, 2) }}</div>
+                            </div>
+                        @endif
                     </div>
                 @elseif ($valuation)
                     <div class="valuation-box">
@@ -124,28 +150,36 @@
                     </div>
                 @endif
 
-                @if ($isLoan)
-                    <h2>Interest Payout History</h2>
+                @if ($isLoan || $investment->interestPayouts->isNotEmpty())
+                    <h2>{{ $isLoan ? 'Payment History' : 'Interest Payout History' }}</h2>
                     @if ($investment->interestPayouts->isEmpty())
                         <p>No interest accrued yet.</p>
                     @else
                         <table class="transactions-table">
                             <tr>
                                 <th>Period</th>
+                                <th>Type</th>
                                 <th>Due Date</th>
                                 <th class="text-right">Rate</th>
-                                <th class="text-right">Amount</th>
+                                <th class="text-right">Interest</th>
+                                <th class="text-right">Principal</th>
                                 <th class="text-right">Paid</th>
+                                <th class="text-right">Outstanding</th>
                                 <th>Status</th>
+                                <th>Paid On</th>
                             </tr>
                             @foreach ($investment->interestPayouts as $payout)
                                 <tr>
                                     <td>{{ $payout->period_start->format('M j, Y') }} – {{ $payout->period_end->format('M j, Y') }}</td>
-                                    <td>{{ $payout->due_date->format('M j, Y') }}</td>
-                                    <td class="text-right">{{ number_format($payout->rate_applied, 2) }}%</td>
+                                    <td>{{ $payout->kind?->getLabel() ?? '—' }}</td>
+                                    <td>{{ $payout->kind === \App\Enums\InvestmentInterestPayoutKind::CarriedOver ? 'As funds allow' : $payout->due_date->format('M j, Y') }}</td>
+                                    <td class="text-right">{{ (float) $payout->rate_applied > 0 ? number_format($payout->rate_applied, 2).'%' : '—' }}</td>
                                     <td class="text-right">{{ number_format($payout->amount, 2) }}</td>
-                                    <td class="text-right">{{ number_format($payout->amount_paid, 2) }}</td>
-                                    <td>{{ $payout->status->getLabel() }}</td>
+                                    <td class="text-right">{{ (float) $payout->principal_due > 0 ? number_format($payout->principal_due, 2) : '—' }}</td>
+                                    <td class="text-right">{{ number_format((float) $payout->amount_paid + (float) $payout->principal_paid, 2) }}</td>
+                                    <td class="text-right">{{ number_format($payout->totalOutstanding(), 2) }}</td>
+                                    <td>{{ $payout->statusLabel() }}</td>
+                                    <td>{{ $payout->paid_at?->format('M j, Y') ?? '—' }}</td>
                                 </tr>
                             @endforeach
                         </table>
@@ -229,6 +263,22 @@
                     <div class="row">
                         <div class="label">Total Loan Interest Paid</div>
                         <div class="value">${{ number_format($totalLoanInterestPaid, 2) }}</div>
+                    </div>
+                @endif
+                @if ($totalLoanPrincipalRepaid > 0)
+                    <div class="row">
+                        <div class="label">Total Loan Principal Repaid</div>
+                        <div class="value">${{ number_format($totalLoanPrincipalRepaid, 2) }}</div>
+                    </div>
+                    <div class="row">
+                        <div class="label">Total Loan Principal Outstanding</div>
+                        <div class="value">${{ number_format($totalLoanOutstanding, 2) }}</div>
+                    </div>
+                @endif
+                @if ($totalInterestOwed > 0)
+                    <div class="row">
+                        <div class="label">Interest Owed, Not Yet Paid</div>
+                        <div class="value">${{ number_format($totalInterestOwed, 2) }}</div>
                     </div>
                 @endif
             </div>

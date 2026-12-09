@@ -27,7 +27,7 @@ class Investment extends Model
     protected static array $auditExcept = ['principal_amount_ghs', 'next_payout_due_date', 'last_interest_posted_through', 'last_interest_posted_year'];
 
     /** @var list<string> */
-    protected static array $auditHighRisk = ['principal_amount', 'exchange_rate_at_investment', 'contract_term_months', 'start_date', 'status', 'capital_type', 'interest_handling', 'payout_frequency', 'current_balance', 'investor_id'];
+    protected static array $auditHighRisk = ['principal_amount', 'exchange_rate_at_investment', 'contract_term_months', 'start_date', 'status', 'capital_type', 'interest_handling', 'payout_frequency', 'principal_per_period', 'current_balance', 'investor_id'];
 
     protected $guarded = ['id'];
 
@@ -47,6 +47,7 @@ class Investment extends Model
         'agreement_finalized_at' => 'datetime',
         'last_interest_posted_through' => 'date',
         'payout_frequency' => InvestmentPayoutFrequency::class,
+        'principal_per_period' => 'decimal:2',
         'next_payout_due_date' => 'date',
         'agreement_signature_affixed_at' => 'datetime',
     ];
@@ -200,6 +201,16 @@ class Investment extends Model
         return $this->capital_type === InvestmentCapitalType::loan
             || $this->paysInterestOut()
             || $this->interestPayouts()->exists();
+    }
+
+    /**
+     * A loan that repays part of its principal with each scheduled payout, instead
+     * of all of it at maturity.
+     */
+    public function repaysPrincipalInInstalments(): bool
+    {
+        return $this->capital_type === InvestmentCapitalType::loan
+            && (float) $this->principal_per_period > 0;
     }
 
     public function interestPayouts(): HasMany

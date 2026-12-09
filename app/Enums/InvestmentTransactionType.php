@@ -21,6 +21,9 @@ enum InvestmentTransactionType: string implements HasColor, HasLabel
     case conversion_out = 'conversion_out';
     case conversion_in = 'conversion_in';
 
+    /** Loan principal repaid in an instalment, reducing the outstanding balance. */
+    case principal_repayment = 'principal_repayment';
+
     public function getLabel(): ?string
     {
         return match ($this) {
@@ -31,6 +34,7 @@ enum InvestmentTransactionType: string implements HasColor, HasLabel
             self::adjustment => 'Adjustment',
             self::conversion_out => 'Converted Out',
             self::conversion_in => 'Converted In',
+            self::principal_repayment => 'Principal Repayment',
         };
     }
 
@@ -44,6 +48,7 @@ enum InvestmentTransactionType: string implements HasColor, HasLabel
             self::adjustment => 'gray',
             self::conversion_out => 'warning',
             self::conversion_in => 'success',
+            self::principal_repayment => 'warning',
         };
     }
 }

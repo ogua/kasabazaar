@@ -103,6 +103,14 @@ class InvestmentResource extends Resource
                             : null)
                         ->helperText('Subsequent payouts recur automatically at the frequency above thereafter.'),
 
+                    Forms\Components\TextInput::make('principal_per_period')
+                        ->label('Principal Repaid per Payment')
+                        ->numeric()
+                        ->minValue(0.01)
+                        ->prefix('USD')
+                        ->visible(fn (Get $get) => $get('capital_type') === InvestmentCapitalType::loan->value)
+                        ->helperText('Leave empty to repay the whole principal at maturity. When set, each payment repays this much principal on top of the interest, and the final payment clears the rest. Interest stays a flat rate on the original principal.'),
+
                     Forms\Components\TextInput::make('principal_amount')
                         ->label('Principal Amount')
                         ->numeric()
@@ -225,7 +233,7 @@ class InvestmentResource extends Resource
                     ->money('USD')
                     ->sortable()
                     ->tooltip(fn (Investment $record) => $record->capital_type === InvestmentCapitalType::loan
-                        ? 'Principal only — a loan\'s balance never compounds. See the Interest Owed column for accrued interest.'
+                        ? 'Outstanding principal: a loan never compounds, and its balance falls as principal instalments are repaid. See the Interest Owed column for unpaid interest.'
                         : null),
 
                 Tables\Columns\TextColumn::make('interest_owed')

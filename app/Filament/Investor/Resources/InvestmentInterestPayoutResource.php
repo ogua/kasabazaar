@@ -69,14 +69,29 @@ class InvestmentInterestPayoutResource extends Resource
                     ->disabled(),
 
                 Forms\Components\TextInput::make('amount')
+                    ->label('Interest')
                     ->numeric()
                     ->prefix('USD')
                     ->disabled(),
 
                 Forms\Components\TextInput::make('amount_paid')
-                    ->label('Paid')
+                    ->label('Interest Paid')
                     ->numeric()
                     ->prefix('USD')
+                    ->disabled(),
+
+                Forms\Components\TextInput::make('principal_due')
+                    ->label('Principal Instalment')
+                    ->numeric()
+                    ->prefix('USD')
+                    ->visible(fn ($record) => (float) $record?->principal_due > 0)
+                    ->disabled(),
+
+                Forms\Components\TextInput::make('principal_paid')
+                    ->label('Principal Paid')
+                    ->numeric()
+                    ->prefix('USD')
+                    ->visible(fn ($record) => (float) $record?->principal_due > 0)
                     ->disabled(),
 
                 Forms\Components\Select::make('status')
@@ -104,18 +119,38 @@ class InvestmentInterestPayoutResource extends Resource
                     ->label('Period')
                     ->formatStateUsing(fn ($record) => $record->period_start->format('M d, Y').' – '.$record->period_end->format('M d, Y')),
 
+                Tables\Columns\TextColumn::make('kind')
+                    ->label('Type')
+                    ->badge(),
+
                 Tables\Columns\TextColumn::make('due_date')
-                    ->date('M d, Y'),
+                    ->formatStateUsing(fn ($record) => $record->kind === \App\Enums\InvestmentInterestPayoutKind::CarriedOver
+                        ? 'As funds allow'
+                        : $record->due_date->format('M d, Y')),
 
                 Tables\Columns\TextColumn::make('amount')
+                    ->label('Interest')
                     ->money('USD'),
 
-                Tables\Columns\TextColumn::make('amount_paid')
+                Tables\Columns\TextColumn::make('principal_due')
+                    ->label('Principal')
+                    ->money('USD')
+                    ->formatStateUsing(fn ($state) => (float) $state > 0 ? $state : null)
+                    ->placeholder('—'),
+
+                Tables\Columns\TextColumn::make('total_paid')
                     ->label('Paid')
+                    ->state(fn ($record) => round((float) $record->amount_paid + (float) $record->principal_paid, 2))
+                    ->money('USD'),
+
+                Tables\Columns\TextColumn::make('outstanding')
+                    ->label('Outstanding')
+                    ->state(fn ($record) => $record->totalOutstanding())
                     ->money('USD'),
 
                 Tables\Columns\TextColumn::make('status')
-                    ->badge(),
+                    ->badge()
+                    ->formatStateUsing(fn ($record) => $record->statusLabel()),
             ])
             ->defaultSort('due_date', 'desc')
             ->actions([

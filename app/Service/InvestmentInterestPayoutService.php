@@ -2,8 +2,9 @@
 
 namespace App\Service;
 
-use App\Enums\InvestmentCapitalType;
+use App\Enums\InvestmentInterestPayoutKind;
 use App\Enums\InvestmentInterestPayoutStatus;
+use App\Enums\InvestmentStatus;
 use App\Enums\InvestmentTransactionType;
 use App\Models\Investment;
 use App\Models\InvestmentInterestPayout;
@@ -56,7 +57,7 @@ class InvestmentInterestPayoutService
         ];
     }
 
-    public function generateDue(Investment $investment, Carbon $periodStart, Carbon $periodEnd, Carbon $dueDate): InvestmentInterestPayout
+    public function generateDue(Investment $investment, Carbon $periodStart, Carbon $periodEnd, Carbon $dueDate, float $principalDue = 0.0): InvestmentInterestPayout
     {
         $calc = $this->periodInterest($investment, $periodStart, $periodEnd);
 
@@ -69,6 +70,8 @@ class InvestmentInterestPayoutService
             'principal_balance' => $investment->principal_amount,
             'rate_applied' => $calc['rate'],
             'amount' => $calc['interest'],
+            'principal_due' => round($principalDue, 2),
+            'kind' => InvestmentInterestPayoutKind::Scheduled->value,
             'status' => InvestmentInterestPayoutStatus::due->value,
         ]);
     }
@@ -98,6 +101,7 @@ class InvestmentInterestPayoutService
 
             $alreadyGenerated = InvestmentInterestPayout::withTrashed()
                 ->where('investment_id', $investment->id)
+                ->where('kind', InvestmentInterestPayoutKind::Scheduled->value)
                 ->whereBetween('period_end', [
                     $period['due_date']->copy()->subDays(4)->toDateString(),
                     $period['due_date']->copy()->addDays(4)->toDateString(),
@@ -105,7 +109,7 @@ class InvestmentInterestPayoutService
                 ->exists();
 
             if (! $alreadyGenerated) {
-                $created->push($this->generateDue($investment, $period['period_start'], $period['period_end'], $period['due_date']));
+                $created->push($this->generateDue($investment, $period['period_start'], $period['period_end'], $period['due_date'], $period['principal']));
             }
         }
 
@@ -120,7 +124,11 @@ class InvestmentInterestPayoutService
      * exactly what will be generated) and available for staff preview. Read-only;
      * does not create any rows.
      *
-     * @return array<int, array{period_start: Carbon, period_end: Carbon, due_date: Carbon, rate: float, amount: float}>
+     * A loan that repays principal in instalments repays principal_per_period with
+     * each payment, and the final payment clears whatever is left. Interest stays a
+     * flat share of the original principal_amount throughout, as the loan terms state.
+     *
+     * @return array<int, array{period_start: Carbon, period_end: Carbon, due_date: Carbon, rate: float, amount: float, principal: float, total: float, principal_after: float}>
      */
     public function projectSchedule(Investment $investment): array
     {
@@ -133,6 +141,8 @@ class InvestmentInterestPayoutService
         $startDate = Carbon::parse($investment->start_date);
         $schedule = [];
         $period = 1;
+        $instalment = $investment->repaysPrincipalInInstalments() ? (float) $investment->principal_per_period : 0.0;
+        $principalLeft = (float) $investment->principal_amount;
 
         while (true) {
             // Every period is anchored directly to start_date (start_date + N months),
@@ -156,12 +166,20 @@ class InvestmentInterestPayoutService
 
             $calc = $this->periodInterest($investment, $periodStart, $dueDate);
 
+            $principal = $instalment > 0
+                ? round($isFinalPeriod ? $principalLeft : min($instalment, $principalLeft), 2)
+                : 0.0;
+            $principalLeft = round($principalLeft - $principal, 2);
+
             $schedule[] = [
                 'period_start' => $periodStart,
                 'period_end' => $dueDate->copy(),
                 'due_date' => $dueDate->copy(),
                 'rate' => $calc['rate'],
                 'amount' => $calc['interest'],
+                'principal' => $principal,
+                'total' => round($calc['interest'] + $principal, 2),
+                'principal_after' => $principalLeft,
             ];
 
             if ($isFinalPeriod) {
@@ -175,11 +193,12 @@ class InvestmentInterestPayoutService
     }
 
     /**
-     * Record an actual cash payment against a due/processing payout. Unlike
-     * InvestmentWithdrawalApprovalService::recordPayment(), this never touches
-     * investment.current_balance or next_payout_due_date — the balance stays flat
-     * for the life of a loan, and the cursor already advanced when this row was
-     * generated (see GenerateInvestmentInterestPayoutDrafts).
+     * Record an actual cash payment against a due/processing payout. A payment is
+     * applied to the interest first, then to any loan principal instalment due with
+     * it. Interest is a cash memo row (debit = credit) that never moves the balance;
+     * principal is a principal_repayment row that reduces the loan's outstanding
+     * balance. $paymentData['paid_on'] backdates the payment to when the money
+     * actually left the company.
      */
     public function recordPayment(InvestmentInterestPayout $payout, ?float $amountOverride, User $recordedBy, array $paymentData = []): InvestmentInterestPayout
     {
@@ -193,42 +212,60 @@ class InvestmentInterestPayoutService
             throw new \InvalidArgumentException('A Paystack transfer for this payout is still in progress. Wait for it to be confirmed or fail before recording a payment.');
         }
 
-        $outstanding = round((float) $payout->amount - (float) $payout->amount_paid, 2);
+        $outstanding = $payout->totalOutstanding();
         $amount = round($amountOverride ?? $outstanding, 2);
 
         if ($amount <= 0 || $amount > $outstanding + 0.01) {
-            throw new \InvalidArgumentException('The amount must be more than $0 and no more than the $'.number_format($outstanding, 2).' still owed for this period.');
+            throw new \InvalidArgumentException('The amount must be more than $0 and no more than the $'.number_format($outstanding, 2).' still owed on this payout.');
         }
 
-        return DB::transaction(function () use ($payout, $amount, $recordedBy, $paymentData) {
+        $paidOn = filled($paymentData['paid_on'] ?? null) ? Carbon::parse($paymentData['paid_on'])->startOfDay() : now();
+
+        if ($paidOn->isAfter(now()->endOfDay())) {
+            throw new \InvalidArgumentException('A payment cannot be dated in the future.');
+        }
+
+        return DB::transaction(function () use ($payout, $amount, $recordedBy, $paymentData, $paidOn) {
             $investment = $payout->investment;
+            $interestPart = round(min($amount, $payout->interestOutstanding()), 2);
+            $principalPart = round(min($amount - $interestPart, $payout->principalOutstanding()), 2);
+            $periodLabel = "{$payout->period_start->format('M j, Y')} – {$payout->period_end->format('M j, Y')}";
 
-            // debit = credit so cl_balance collapses back to op_balance: cash leaves
-            // the company but a loan's principal balance never moves for interest.
-            InvestmentTransaction::create([
-                'investment_id' => $investment->id,
-                'investor_id' => $investment->investor_id,
-                'date' => now(),
-                'type' => InvestmentTransactionType::interest_payout->value,
-                'period_start' => $payout->period_start,
-                'period_end' => $payout->period_end,
-                'rate_applied' => $payout->rate_applied,
-                'op_balance' => $this->memoOpeningBalance($investment),
-                'debit' => $amount,
-                'credit' => $amount,
-                'posted' => true,
-                'posted_by' => $recordedBy->id,
-                'posted_at' => now(),
-                'reference_id' => $payout->id,
-                'description' => "Interest payout for period {$payout->period_start->format('M j, Y')} – {$payout->period_end->format('M j, Y')}",
-            ]);
+            if ($interestPart > 0) {
+                InvestmentTransaction::create([
+                    'investment_id' => $investment->id,
+                    'investor_id' => $investment->investor_id,
+                    'date' => $paidOn,
+                    'type' => InvestmentTransactionType::interest_payout->value,
+                    'period_start' => $payout->period_start,
+                    'period_end' => $payout->period_end,
+                    'rate_applied' => $payout->rate_applied,
+                    'op_balance' => $this->memoOpeningBalance($investment),
+                    'debit' => $interestPart,
+                    'credit' => $interestPart,
+                    'posted' => true,
+                    'posted_by' => $recordedBy->id,
+                    'posted_at' => now(),
+                    'reference_id' => $payout->id,
+                    'description' => $payout->kind === InvestmentInterestPayoutKind::CarriedOver
+                        ? "Payment towards interest carried over for {$periodLabel}"
+                        : "Interest payout for period {$periodLabel}",
+                ]);
+            }
 
-            $newAmountPaid = round((float) $payout->amount_paid + $amount, 2);
-            $isFullyPaid = $newAmountPaid >= (float) $payout->amount - 0.01;
+            if ($principalPart > 0) {
+                $this->writePrincipalRow($investment, $payout, $principalPart, $paidOn, $recordedBy, "Principal repayment with the payment due {$payout->due_date->format('M j, Y')}");
+            }
+
+            $newAmountPaid = round((float) $payout->amount_paid + $interestPart, 2);
+            $newPrincipalPaid = round((float) $payout->principal_paid + $principalPart, 2);
+            $isFullyPaid = $newAmountPaid >= (float) $payout->amount - 0.01
+                && $newPrincipalPaid >= (float) $payout->principal_due - 0.01;
 
             $payout->update([
                 'amount_paid' => $newAmountPaid,
-                'paid_at' => $isFullyPaid ? now() : $payout->paid_at,
+                'principal_paid' => $newPrincipalPaid,
+                'paid_at' => $isFullyPaid ? $paidOn : $payout->paid_at,
                 'status' => $isFullyPaid ? InvestmentInterestPayoutStatus::paid->value : InvestmentInterestPayoutStatus::processing->value,
                 'payout_gateway' => $paymentData['payout_gateway'] ?? $payout->payout_gateway ?? 'manual',
                 'payment_method' => $paymentData['payment_method'] ?? $payout->payment_method,
@@ -237,6 +274,8 @@ class InvestmentInterestPayoutService
                 'reviewed_by' => $recordedBy->id,
                 'reviewed_at' => now(),
             ]);
+
+            $this->closeLoanIfRepaid($investment->fresh());
 
             InvestorNotifier::notify($payout->investor_id, new InvestmentInterestPayoutStatusUpdated($payout->fresh()));
 
@@ -278,6 +317,8 @@ class InvestmentInterestPayoutService
         DB::transaction(function () use ($payout, $staff, $reason) {
             $investment = $payout->investment;
             $amount = (float) $payout->amount_paid;
+
+            $this->restorePrincipal($payout, $staff, "Reversal of principal repaid with the payment due {$payout->due_date->format('M j, Y')}: {$reason}");
 
             InvestmentTransaction::create([
                 'investment_id' => $investment->id,
@@ -329,6 +370,9 @@ class InvestmentInterestPayoutService
         return DB::transaction(function () use ($payout, $staff, $reason) {
             $investment = $payout->investment;
             $amountPaid = (float) $payout->amount_paid;
+
+            $this->restorePrincipal($payout, $staff, "Correction: no principal actually repaid with the payment due {$payout->due_date->format('M j, Y')} — {$reason}");
+            $payout->principal_paid = 0;
 
             if ($amountPaid != 0.0) {
                 InvestmentTransaction::create([
@@ -390,6 +434,7 @@ class InvestmentInterestPayoutService
             'investment_id' => $investment->id,
             'investor_id' => $investment->investor_id,
             'interest_transaction_id' => $credit->id,
+            'kind' => InvestmentInterestPayoutKind::PostedInterest->value,
             'period_start' => $credit->period_start?->toDateString() ?? Carbon::create($credit->year, 1, 1)->toDateString(),
             'period_end' => $credit->period_end?->toDateString() ?? $creditDate->toDateString(),
             'due_date' => $creditDate->max(now()->startOfDay())->toDateString(),
@@ -463,13 +508,109 @@ class InvestmentInterestPayoutService
     }
 
     /**
-     * The balance a cash-only memo row (debit = credit) records: a loan's flat
-     * principal, or an investment's running balance.
+     * Record interest the company owes from an earlier arrangement (for example an
+     * investment's accrued interest when its capital became a loan) as a payout with
+     * no schedule, paid in parts as funds allow through recordPayment(). It was
+     * already expensed when it was credited, so it is not a new interest cost.
+     */
+    public function recordCarriedOverInterest(Investment $investment, float $amount, Carbon $periodStart, Carbon $periodEnd, User $staff, ?string $notes = null, ?Carbon $owedFrom = null): InvestmentInterestPayout
+    {
+        if ($amount <= 0) {
+            throw new \InvalidArgumentException('The interest owed must be more than $0.');
+        }
+
+        if ($periodStart->greaterThan($periodEnd)) {
+            throw new \InvalidArgumentException('The period start must not be after its end.');
+        }
+
+        return InvestmentInterestPayout::create([
+            'investment_id' => $investment->id,
+            'investor_id' => $investment->investor_id,
+            'kind' => InvestmentInterestPayoutKind::CarriedOver->value,
+            'period_start' => $periodStart->toDateString(),
+            'period_end' => $periodEnd->toDateString(),
+            'due_date' => ($owedFrom ?? now())->toDateString(),
+            'principal_balance' => $investment->current_balance,
+            // Earned under earlier terms, often at more than one rate: none applies here.
+            'rate_applied' => 0,
+            'amount' => round($amount, 2),
+            'status' => InvestmentInterestPayoutStatus::due->value,
+            'reviewed_by' => $staff->id,
+            'reviewed_at' => now(),
+            'notes' => trim('Interest carried over, payable as funds allow. '.($notes ?? '')),
+        ]);
+    }
+
+    /**
+     * The balance a cash-only memo row (debit = credit) records: the running balance,
+     * which for a loan is its outstanding principal.
      */
     protected function memoOpeningBalance(Investment $investment): float
     {
-        return $investment->capital_type === InvestmentCapitalType::loan
-            ? (float) $investment->principal_amount
-            : (float) $investment->current_balance;
+        return (float) $investment->current_balance;
+    }
+
+    private function writePrincipalRow(Investment $investment, InvestmentInterestPayout $payout, float $amount, Carbon $date, User $by, string $description): void
+    {
+        $opening = (float) $investment->fresh()->current_balance;
+
+        $row = InvestmentTransaction::create([
+            'investment_id' => $investment->id,
+            'investor_id' => $investment->investor_id,
+            'date' => $date,
+            'type' => InvestmentTransactionType::principal_repayment->value,
+            'op_balance' => $opening,
+            'debit' => $amount,
+            'credit' => 0,
+            'posted' => true,
+            'posted_by' => $by->id,
+            'posted_at' => now(),
+            'reference_id' => $payout->id,
+            'description' => $description,
+        ]);
+
+        $investment->update(['current_balance' => $row->cl_balance]);
+    }
+
+    /**
+     * Undo the principal a payout repaid: a negative principal_repayment row puts it
+     * back on the loan's outstanding balance (and reopens a loan closed by it).
+     */
+    private function restorePrincipal(InvestmentInterestPayout $payout, User $staff, string $description): void
+    {
+        $principalPaid = (float) $payout->principal_paid;
+
+        if ($principalPaid <= 0) {
+            return;
+        }
+
+        $investment = $payout->investment->fresh();
+        $this->writePrincipalRow($investment, $payout, -$principalPaid, now(), $staff, $description);
+
+        if ($investment->status === InvestmentStatus::closed) {
+            $investment->update(['status' => InvestmentStatus::active->value]);
+        }
+
+        $payout->update(['principal_paid' => 0]);
+    }
+
+    /**
+     * A loan repaid in instalments is finished once its principal is gone and nothing
+     * is left unpaid on any payout.
+     */
+    private function closeLoanIfRepaid(Investment $investment): void
+    {
+        if (! $investment->repaysPrincipalInInstalments() || (float) $investment->current_balance > 0.005) {
+            return;
+        }
+
+        $stillOwed = $investment->interestPayouts()
+            ->whereIn('status', [InvestmentInterestPayoutStatus::due->value, InvestmentInterestPayoutStatus::processing->value])
+            ->exists();
+
+        if (! $stillOwed) {
+            $investment->auditAs('repaid', "Loan {$investment->reference} fully repaid", [], true)
+                ->update(['status' => InvestmentStatus::closed->value, 'next_payout_due_date' => null]);
+        }
     }
 }

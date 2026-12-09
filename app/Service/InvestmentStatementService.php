@@ -55,9 +55,14 @@ class InvestmentStatementService
             'investments' => $investor->investments,
             'valuations' => $valuations,
             'totalPrincipal' => $liveInvestments->sum('principal_amount'),
-            'totalValue' => $valuations->sum('compounded_balance') + $loans->sum('principal_amount'),
+            'totalValue' => $valuations->sum('compounded_balance') + $loans->sum('current_balance'),
             'totalLoanInterestAccrued' => $loans->flatMap->interestPayouts->sum('amount'),
             'totalLoanInterestPaid' => $loans->flatMap->interestPayouts->sum('amount_paid'),
+            'totalLoanPrincipalRepaid' => $loans->flatMap->interestPayouts->sum('principal_paid'),
+            'totalLoanOutstanding' => $loans->sum('current_balance'),
+            'totalInterestOwed' => $liveInvestments->flatMap->interestPayouts
+                ->filter(fn ($payout) => in_array($payout->status->value, ['due', 'processing'], true))
+                ->sum(fn ($payout) => $payout->interestOutstanding()),
             'asOfDate' => $asOfDate,
         ])
             ->setPaper('a4', 'portrait')
