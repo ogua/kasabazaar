@@ -369,20 +369,17 @@
             padding: 5pt 8pt;
             margin-top: 8pt;
             page-break-inside: avoid;
+            font-size: 10pt;
+            font-weight: bold;
         }
 
         .late-label {
-            font-size: 9.5pt;
-            font-weight: bold;
             color: #003151;
             text-transform: uppercase;
         }
 
         .late-text {
-            font-size: 11pt;
-            font-weight: bold;
             color: #dc2626;
-            margin-top: 3pt;
         }
 
         .track-box {
@@ -489,6 +486,7 @@
             padding: 5pt 11pt;
             margin-top: 7pt;
             page-break-inside: avoid;
+            text-align: center;
         }
 
         .insurance-box.declined {
@@ -836,8 +834,8 @@
     </table>
 
     <div class="late-box">
-        <div class="late-label">Late payment</div>
-        <div class="late-text">A 1.5% late fee applies to any remaining balance after 30 days.</div>
+        <span class="late-label">Late payment:</span>
+        <span class="late-text">A 1.5% late fee applies to any remaining balance after 30 days.</span>
     </div>
 
     @if ($shipping->publicTrackingUrl())
