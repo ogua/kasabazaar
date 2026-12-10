@@ -27,6 +27,6 @@ jobs:
             git pull --ff-only origin main
             # Uncomment the steps you want to run after each pull:
             composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
-            php artisan migrate
+            php artisan migrate --force
             php artisan optimize:clear
             php artisan filament:optimize
