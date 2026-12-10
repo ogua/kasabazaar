@@ -31,7 +31,7 @@
       <div class="container">
          <div class="sec-intro mx-auto text-center mb-5">
             <span class="sub-title2 fadeInUp">One Group, Two Companies</span>
-            <h2 class="sec-title">The KASAROSE Group</h2>
+            <h2 class="sec-title">The {{ config('group.parent.name') }} Group</h2>
             <p class="lead">Two companies, one group &mdash; door-to-door shipping from the USA to Ghana,
                and an ecommerce marketplace.</p>
          </div>
@@ -39,7 +39,7 @@
    </section>
 
    <!-- KASAROSE LOGISTICS -->
-   <section class="about-sec2 overflow-hidden pt-0 sec-padding">
+   <section id="kasarose-logistics" class="about-sec2 overflow-hidden pt-0 sec-padding company-anchor">
       <div class="container">
          <div class="row align-items-center">
             <div class="col-lg-6">
@@ -72,7 +72,7 @@
    </section>
 
    <!-- KASAROSE MARKET -->
-   <section class="about-sec2 overflow-hidden sec-padding bg-shade">
+   <section id="kasarose-market" class="about-sec2 overflow-hidden sec-padding bg-shade company-anchor">
       <div class="container">
          <div class="row align-items-center flex-lg-row-reverse">
             <div class="col-lg-6">

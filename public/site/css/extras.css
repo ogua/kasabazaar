@@ -96,3 +96,12 @@
 .ksr-award__frame video{display:block;width:100%;height:auto;aspect-ratio:9/16;object-fit:cover;border-radius:20px;background:#000}
 .footer-widget li a:has(.market-cart){display:inline-flex;align-items:center;gap:8px}
 .footer-widget .market-cart{flex-shrink:0}
+
+/* ---- "Our Companies" nav dropdown ---- */
+.navbar .navbar-nav .dropdown-menu.show{opacity:1;visibility:visible;transform:translateY(0)}
+@media (max-width:1199.98px){
+  .navbar .navbar-nav .dropdown-menu{display:none;position:static;transform:none;box-shadow:none;padding:5px 0}
+  .navbar .navbar-nav .dropdown-menu.show{display:block}
+  .navbar .navbar-nav .nav-item>.dropdown-menu:first-of-type:before{display:none}
+}
+.company-anchor{scroll-margin-top:110px}

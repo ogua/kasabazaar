@@ -158,8 +158,15 @@
                            <li class="nav-item">
                               <a class="nav-link{{ request()->routeIs('about-us') ? ' active' : '' }}" href="{{ route('about-us') }}">About Us</a>
                            </li>
-                           <li class="nav-item">
-                              <a class="nav-link{{ request()->routeIs('our-companies') ? ' active' : '' }}" href="{{ route('our-companies') }}">Our Companies</a>
+                           <li class="nav-item dropdown">
+                              <a class="nav-link dropdown-toggle{{ request()->routeIs('our-companies') ? ' active' : '' }}" href="{{ route('our-companies') }}"
+                                 role="button" data-bs-toggle="dropdown" aria-expanded="false">Our Companies</a>
+                              <ul class="dropdown-menu">
+                                 <li><a class="dropdown-item" href="{{ route('our-companies') }}">All Companies</a></li>
+                                 @foreach ($groupCompanies as $company)
+                                 <li><a class="dropdown-item" href="{{ route('our-companies') }}#{{ \Illuminate\Support\Str::slug($company['name']) }}">{{ $company['name'] }}</a></li>
+                                 @endforeach
+                              </ul>
                            </li>
                            <li class="nav-item">
                               <a class="nav-link{{ request()->routeIs('our-services') ? ' active' : '' }}" href="{{ route('our-services') }}">Services</a>
