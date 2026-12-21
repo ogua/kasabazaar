@@ -7,7 +7,7 @@
 $contact = config('website.contact');
 $states = array_values(array_diff(array_keys(config('website.service_states', [])), ['Ghana']));
 $usMap = filled($contact['address_us'])
-    ? 'https://maps.google.com/maps?q='.rawurlencode($contact['address_us']).'&z=14&output=embed'
+    ? 'https://maps.google.com/maps?q='.rawurlencode($contact['address_us']).'&z=15&output=embed'
     : $contact['map_embed_us_region'];
 @endphp
 
@@ -85,9 +85,9 @@ $usMap = filled($contact['address_us'])
             </div>
             <div class="col-lg-6">
                <div class="ksr-map">
-                  <h3 class="display-6">USA Branch</h3>
+                  <h3 class="display-6">USA Warehouse</h3>
                   <p>{{ $contact['address_us'] ?: 'Collecting across '.implode(', ', array_slice($states, 0, -1)).' and '.end($states) }}</p>
-                  <iframe src="{{ $usMap }}" title="Map of our USA branch"
+                  <iframe src="{{ $usMap }}" title="Map of our USA warehouse"
                      allowfullscreen loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
                </div>
             </div>

@@ -131,6 +131,11 @@ class PublicWebsiteTest extends TestCase
 
     public function test_the_contact_page_maps_both_branches(): void
     {
+        $this->get('/contact-us')
+            ->assertOk()
+            ->assertSee('55 S State Ave, Indianapolis, IN 46201')
+            ->assertSee('q='.rawurlencode('55 S State Ave, Indianapolis, IN 46201'), false);
+
         config(['website.contact.address_us' => null]);
 
         $this->get('/contact-us')

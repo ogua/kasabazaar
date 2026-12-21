@@ -33,9 +33,9 @@ return [
         'email_support' => 'support@kasarose.com',
         'regions' => 'United States &bull; Ghana',
         'address_gh' => 'Adako Jachie, Ejisu, Kumasi',
-        // The US branch's street address, shown on the contact page and pinned on its US map. While it is
-        // empty the page lists the states we collect from and the map shows that region without a pin.
-        'address_us' => env('WEBSITE_US_ADDRESS'),
+        // The US warehouse's street address, shown on the contact page and pinned on its US map. If it is
+        // ever cleared the page lists the states we collect from and maps that region without a pin.
+        'address_us' => env('WEBSITE_US_ADDRESS') ?: '55 S State Ave, Indianapolis, IN 46201',
         'map_embed_us_region' => 'https://maps.google.com/maps?ll=40.2,-85.6&z=5&output=embed',
         'map_embed' => 'https://www.google.com/maps/embed?pb=!1m14!1m8!1m3!1d3962.377613898537!2d-1.510474!3d6.723694!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0xfdbeac7c67646f1%3A0x7f50d40c195153d1!2sAdako%20Jachie%20Rd%2C%20Ejisu%2C%20Ghana!5e0!3m2!1sen!2sus!4v1737047181287!5m2!1sen!2sus',
     ],
