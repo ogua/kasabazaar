@@ -5,10 +5,12 @@ namespace Tests\Feature;
 use App\Models\ContactMessage;
 use App\Models\ItemType;
 use App\Services\Billing\BillingSettings;
+use App\Services\EnquirySpamFilter;
 use App\Services\Estimator\ShippingEstimator;
 use App\Services\ProductTypeMatcher;
 use Database\Seeders\ItemTypeSeeder;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -165,6 +167,7 @@ class ShippingToolsTest extends TestCase
         ItemType::where('slug', 'barrel')->update(['price_usd' => 220]);
 
         $this->post(route('website.enquiries.store'), [
+            ...$this->openedForm(),
             'form_type' => 'quote', 'name' => 'Ama', 'email' => 'ama@example.com', 'phone' => '+16145550100', 'departure' => 'Ohio',
             'plan' => json_encode(['items' => [['type' => 'barrel', 'qty' => 2, 'price' => 1]], 'treatment' => 'personal']),
         ])->assertOk();
@@ -177,6 +180,7 @@ class ShippingToolsTest extends TestCase
     public function test_a_broken_list_does_not_lose_the_enquiry(): void
     {
         $this->post(route('website.enquiries.store'), [
+            ...$this->openedForm(),
             'form_type' => 'quote', 'name' => 'Kojo', 'email' => 'kojo@example.com', 'phone' => '+16145550101',
             'plan' => json_encode(['items' => [['type' => 'barrel', 'qty' => -1]]]),
         ])->assertOk();
@@ -215,5 +219,15 @@ class ShippingToolsTest extends TestCase
     public function test_product_names_find_their_type(string $name, ?string $slug): void
     {
         $this->assertSame($slug, ProductTypeMatcher::match($name));
+    }
+
+    /**
+     * What the page adds to a form a visitor took a minute to fill in.
+     *
+     * @return array<string, string>
+     */
+    private function openedForm(): array
+    {
+        return [EnquirySpamFilter::OPENED_FIELD => Crypt::encryptString((string) now()->subMinute()->getTimestamp())];
     }
 }

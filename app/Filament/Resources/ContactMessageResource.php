@@ -2,19 +2,20 @@
 
 namespace App\Filament\Resources;
 
-use Filament\Forms;
-use Filament\Tables;
-use Filament\Forms\Form;
-use Filament\Tables\Table;
+use App\Filament\Actions\SpamActions;
+use App\Filament\Resources\ContactMessageResource\Pages;
 use App\Models\ContactMessage;
-use Filament\Resources\Resource;
-use Filament\Infolists\Infolist;
-use Illuminate\Support\Facades\Auth;
-use Filament\Support\Enums\FontWeight;
-use Filament\Tables\Filters\SelectFilter;
+use Filament\Forms;
+use Filament\Forms\Form;
 use Filament\Infolists\Components\Section;
 use Filament\Infolists\Components\TextEntry;
-use App\Filament\Resources\ContactMessageResource\Pages;
+use Filament\Infolists\Infolist;
+use Filament\Resources\Resource;
+use Filament\Support\Enums\FontWeight;
+use Filament\Tables;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Table;
+use Illuminate\Support\Facades\Auth;
 
 class ContactMessageResource extends Resource
 {
@@ -32,12 +33,12 @@ class ContactMessageResource extends Resource
 
     public static function getNavigationBadge(): ?string
     {
-        return static::getModel()::where('status', 'pending')->count() ?: null;
+        return static::getModel()::notSpam()->where('status', 'pending')->count() ?: null;
     }
 
     public static function getNavigationBadgeColor(): ?string
     {
-        return static::getModel()::where('status', 'pending')->count() > 0 ? 'warning' : 'primary';
+        return static::getModel()::notSpam()->where('status', 'pending')->count() > 0 ? 'warning' : 'primary';
     }
 
     public static function form(Form $form): Form
@@ -106,6 +107,7 @@ class ContactMessageResource extends Resource
                         'replied' => 'success',
                         default => 'gray',
                     }),
+                SpamActions::reasonColumn(),
                 Tables\Columns\TextColumn::make('created_at')
                     ->label('Received')
                     ->dateTime('M j, Y g:i A')
@@ -127,6 +129,7 @@ class ContactMessageResource extends Resource
                         if ($record->status === 'pending') {
                             $record->update(['status' => 'read']);
                         }
+
                         return $data;
                     }),
                 Tables\Actions\Action::make('reply')
@@ -150,10 +153,12 @@ class ContactMessageResource extends Resource
                         ]);
                     })
                     ->successNotificationTitle('Reply sent successfully'),
+                SpamActions::toggle(),
                 Tables\Actions\EditAction::make(),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
+                    ...SpamActions::bulk(),
                     Tables\Actions\DeleteBulkAction::make(),
                 ]),
             ]);
@@ -194,6 +199,11 @@ class ContactMessageResource extends Resource
                         TextEntry::make('message')
                             ->label('Message')
                             ->columnSpanFull(),
+                        TextEntry::make('spam_reason')
+                            ->label('Held as suspected spam')
+                            ->badge()
+                            ->color('gray')
+                            ->visible(fn (ContactMessage $record): bool => $record->isSuspectedSpam()),
                         TextEntry::make('created_at')
                             ->label('Received At')
                             ->dateTime('F j, Y g:i A'),

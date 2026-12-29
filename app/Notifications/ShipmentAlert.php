@@ -6,6 +6,7 @@ use App\Models\Shipment;
 use App\Models\ShipmentPaymentAttempt;
 use App\Notifications\Channels\SmsChannel;
 use App\Notifications\Channels\WhatsappChannel;
+use App\Notifications\Concerns\RetriesMail;
 use App\Notifications\Messages\WhatsappTemplateMessage;
 use App\Services\Billing\BillingSettings;
 use App\Services\Whatsapp\WhatsappSettings;
@@ -25,7 +26,7 @@ use Illuminate\Notifications\Notification;
  */
 class ShipmentAlert extends Notification implements ShouldQueue
 {
-    use Queueable;
+    use Queueable, RetriesMail;
 
     /** Events that ask for money rather than report on the shipment. */
     public const PAYMENT_DEMANDS = ['payment_reminder', 'payment_due', 'late_fee_applied', 'payment_overdue'];

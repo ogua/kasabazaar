@@ -18,9 +18,11 @@ use App\Models\Shipment;
 use App\Models\ShipmentItem;
 use App\Models\Vendor;
 use App\Notifications\WebsiteEnquiryReceived;
+use App\Services\EnquirySpamFilter;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
@@ -507,6 +509,7 @@ class PublicWebsiteTest extends TestCase
         $email = 'ama-'.Str::random(6).'@example.com';
 
         $this->post('/enquiries', [
+            ...$this->openedForm(),
             'form_type' => 'quote',
             'name' => 'Ama Owusu',
             'email' => $email,
@@ -536,6 +539,7 @@ class PublicWebsiteTest extends TestCase
         $email = 'kofi-'.Str::random(6).'@example.com';
 
         $this->post('/enquiries', [
+            ...$this->openedForm(),
             'form_type' => 'contact',
             'name' => 'Kofi Boateng',
             'email' => $email,
@@ -553,6 +557,7 @@ class PublicWebsiteTest extends TestCase
     public function test_an_invalid_submission_answers_422_in_plain_text(): void
     {
         $this->post('/enquiries', [
+            ...$this->openedForm(),
             'form_type' => 'contact',
             'name' => 'Kofi Boateng',
             'email' => 'not-an-email',
@@ -583,6 +588,7 @@ class PublicWebsiteTest extends TestCase
         $email = 'esi-'.Str::random(6).'@example.com';
 
         $this->post('/enquiries', [
+            ...$this->openedForm(),
             'form_type' => 'feedback',
             'name' => 'Esi Darko',
             'email' => $email,
@@ -605,6 +611,7 @@ class PublicWebsiteTest extends TestCase
     public function test_feedback_requires_a_rating(): void
     {
         $this->post('/enquiries', [
+            ...$this->openedForm(),
             'form_type' => 'feedback',
             'name' => 'Esi Darko',
             'email' => 'esi@example.com',
@@ -704,5 +711,15 @@ class PublicWebsiteTest extends TestCase
             'status' => 1,
             'published_at' => now(),
         ], $overrides));
+    }
+
+    /**
+     * What the page adds to a form a visitor took a minute to fill in.
+     *
+     * @return array<string, string>
+     */
+    private function openedForm(): array
+    {
+        return [EnquirySpamFilter::OPENED_FIELD => Crypt::encryptString((string) now()->subMinute()->getTimestamp())];
     }
 }

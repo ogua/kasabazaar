@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\Auditable;
+use App\Models\Concerns\FlagsSpam;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -11,7 +12,7 @@ use Illuminate\Support\Str;
 
 class CustomerFeedback extends Model
 {
-    use Auditable, HasUuids, SoftDeletes;
+    use Auditable, FlagsSpam, HasUuids, SoftDeletes;
 
     protected static string $auditLog = 'feedback';
 

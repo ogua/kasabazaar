@@ -3,13 +3,14 @@
 namespace App\Models;
 
 use App\Models\Concerns\Auditable;
+use App\Models\Concerns\FlagsSpam;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class ContactMessage extends Model
 {
-    use Auditable, HasUuids, SoftDeletes;
+    use Auditable, FlagsSpam, HasUuids, SoftDeletes;
 
     protected static string $auditLog = 'feedback';
 

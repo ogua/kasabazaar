@@ -173,6 +173,7 @@
             <form id="ajax-contact" method="post" action="{{ route('website.enquiries.store') }}" class="sp-quote">
                @csrf
                <input type="hidden" name="form_type" value="quote">
+               @include('site.partials.form-guard')
                <input type="hidden" name="plan" value="" data-plan>
                <label class="sp-field">Your name <input type="text" name="name" autocomplete="name" maxlength="255" required></label>
                <label class="sp-field">Email <input type="email" name="email" autocomplete="email" maxlength="255" required></label>

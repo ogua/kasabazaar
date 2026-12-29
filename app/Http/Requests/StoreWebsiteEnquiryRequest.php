@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Services\EnquirySpamFilter;
 use App\Services\Estimator\ShippingEstimator;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
@@ -104,6 +105,34 @@ class StoreWebsiteEnquiryRequest extends FormRequest
         $validator = ValidatorFacade::make($plan, ShippingEstimator::rules());
 
         return $validator->passes() ? $validator->validated() : null;
+    }
+
+    /**
+     * Sent within moments of the page opening, as only a script does. Answered with a request
+     * to try again, so a person who somehow manages it loses nothing.
+     */
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function (Validator $validator): void {
+            if (app(EnquirySpamFilter::class)->sentTooFast($this->input(EnquirySpamFilter::OPENED_FIELD))) {
+                $validator->errors()->add('form_type', 'Please wait a few seconds, then press send again.');
+            }
+        });
+    }
+
+    /**
+     * Why this looks like spam, or null when it does not.
+     *
+     * @param  array<string, string>  $details
+     */
+    public function spamReason(array $details): ?string
+    {
+        return app(EnquirySpamFilter::class)->reason(
+            $this->input(EnquirySpamFilter::TRAP_FIELD),
+            $this->input(EnquirySpamFilter::OPENED_FIELD),
+            (string) $this->validated('name'),
+            implode("\n", [...array_values($details), (string) $this->validated('message')]),
+        );
     }
 
     /**
