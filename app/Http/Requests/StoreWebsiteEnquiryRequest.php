@@ -2,9 +2,11 @@
 
 namespace App\Http\Requests;
 
+use App\Services\Estimator\ShippingEstimator;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Support\Facades\Validator as ValidatorFacade;
 use Illuminate\Validation\Rule;
 
 /**
@@ -60,6 +62,7 @@ class StoreWebsiteEnquiryRequest extends FormRequest
             'phone' => ['required', 'string', 'max:50'],
             'message' => [$isFeedback ? 'required' : 'nullable', 'string', 'max:5000'],
             'sms_opt_in' => ['nullable', 'boolean'],
+            'plan' => ['nullable', 'json', 'max:20000'],
             'rating' => [$isFeedback ? 'required' : 'nullable', 'integer', 'between:1,5'],
             'feedback_category' => ['nullable', 'string', Rule::in(config('website.feedback_categories'))],
         ];
@@ -71,6 +74,7 @@ class StoreWebsiteEnquiryRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'plan.*' => 'Sorry, your item list could not be read. Please refresh the page and try again.',
             'form_type.*' => 'Sorry, this form could not be sent. Please refresh the page and try again.',
             'name.required' => 'Please enter your name.',
             'email.required' => 'Please enter your email address.',
@@ -81,6 +85,25 @@ class StoreWebsiteEnquiryRequest extends FormRequest
             'rating.*' => 'Please rate your experience from 1 to 5.',
             'feedback_category.in' => 'Please choose a category from the list.',
         ];
+    }
+
+    /**
+     * The item list sent with a quote from the website tools, checked by the same rules as
+     * the estimate itself. Null when there is none or it is not a valid list.
+     *
+     * @return array{items: list<array<string, mixed>>, treatment?: ?string}|null
+     */
+    public function plan(): ?array
+    {
+        $plan = json_decode((string) $this->validated('plan'), true);
+
+        if (! is_array($plan)) {
+            return null;
+        }
+
+        $validator = ValidatorFacade::make($plan, ShippingEstimator::rules());
+
+        return $validator->passes() ? $validator->validated() : null;
     }
 
     /**

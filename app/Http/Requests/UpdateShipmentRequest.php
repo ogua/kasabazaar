@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Enums\ShippingStatus;
+use App\Enums\TaxTreatment;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -29,6 +30,7 @@ class UpdateShipmentRequest extends FormRequest
             'shipped_at' => 'nullable|date',
             'exchange_rate_at_shipment' => 'nullable|numeric|min:0',
             'insurance_accepted' => 'nullable|boolean',
+            'tax_treatment' => ['nullable', Rule::enum(TaxTreatment::class)],
             'insurance' => 'nullable|numeric|min:0',
             'container_number' => 'nullable|integer',
             'is_received' => 'nullable|boolean',

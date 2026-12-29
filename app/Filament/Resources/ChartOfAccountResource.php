@@ -170,6 +170,7 @@ class ChartOfAccountResource extends Resource
             $account->code === 'LIA-INVESTOR-INTEREST' => 'Unpaid loan interest payouts',
             $account->code === 'LIA-DIRECTOR' => 'Cashbook director account',
             $account->code === 'LIA-LOANS' => 'Cashbook loans',
+            $account->code === 'LIA-IMPORT-TAX' => 'Import tax billed on shipments, less remittances recorded as expenses',
             $account->code === 'LIA-WHT' => 'Cashbook withholding tax',
             $account->code === 'EQY-RETAINED' => 'Prior-year retained earnings + this year\'s result',
             default => 'Carried-forward keyed balance',

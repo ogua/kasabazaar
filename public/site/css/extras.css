@@ -105,3 +105,12 @@
   .navbar .navbar-nav .nav-item>.dropdown-menu:first-of-type:before{display:none}
 }
 .company-anchor{scroll-margin-top:110px}
+
+/* Tools menu: an icon, a name and one line on what each tool does. */
+header .header-nav-wrapper .navbar .navbar-nav .dropdown-menu.show{opacity:1;visibility:visible;transform:translateY(0)}
+.navbar .navbar-nav .dropdown-menu.ksr-tools-menu{min-width:min(330px,100%)!important}
+@media (min-width:1200px){.navbar .navbar-nav .dropdown-menu.ksr-tools-menu{min-width:330px!important}}
+.ksr-tools-menu .dropdown-item{display:flex;align-items:center;gap:14px;white-space:normal}
+.ksr-tools-menu .dropdown-item i{flex:none;width:22px;text-align:center;color:var(--primary)}
+.ksr-tools-menu .dropdown-item strong,.ksr-tools-menu .dropdown-item small{display:block;line-height:1.35}
+.ksr-tools-menu .dropdown-item small{opacity:.75}

@@ -67,7 +67,7 @@ class FinancialReportController extends BaseApiController
             ->value('cnt') ?? 0;
 
         // Container profit breakdown
-        $containerProfit = Shipment::selectRaw('container_number, COUNT(*) as shipment_count, SUM(total) as income_ghs')
+        $containerProfit = Shipment::selectRaw('container_number, COUNT(*) as shipment_count, SUM(revenue) as income_ghs')
             ->whereNotNull('container_number')
             ->whereBetween('created_at', [$start.' 00:00:00', $end.' 23:59:59'])
             ->groupBy('container_number')
@@ -680,7 +680,7 @@ class FinancialReportController extends BaseApiController
                     : null;
                 $year = $yearSuffix ? (int) ('20'.$yearSuffix) : now()->year;
 
-                $revenue = (float) $shipments->sum('total');
+                $revenue = (float) $shipments->sum('revenue');
                 $expenses = (float) $shipments->sum(fn ($s) => $s->expenses->sum('amount_ghs'));
                 $states = $shipments->flatMap(fn ($s) => $s->receivers->pluck('state_region'))
                     ->filter()->unique()->values()->toArray();
@@ -702,7 +702,7 @@ class FinancialReportController extends BaseApiController
             // ReportService::shipmentsByYear returns raw Shipment models
             // Group by month to produce ByYearItem[]
             return $data->groupBy(fn ($s) => $s->created_at->month)->map(function ($shipments, $month) {
-                $revenue = (float) $shipments->sum('total');
+                $revenue = (float) $shipments->sum('revenue');
                 $expenses = (float) $shipments->sum(fn ($s) => $s->expenses->sum('amount_ghs'));
                 $year = $shipments->first()->created_at->year;
 
@@ -734,11 +734,11 @@ class FinancialReportController extends BaseApiController
                     'origin' => 'N/A',
                     'destination' => 'N/A',
                     'status' => $c['payment_status'] ?? 'N/A',
-                    'revenue_ghs' => (float) ($c['total'] ?? 0),
+                    'revenue_ghs' => (float) ($c['revenue'] ?? 0),
                     'expense_ghs' => (float) ($container['expenses'] ?? 0),
-                    'profit_ghs' => (float) (($c['total'] ?? 0) - ($container['expenses'] ?? 0)),
-                    'profit_margin' => ($c['total'] ?? 0) > 0
-                        ? round((($c['total'] - ($container['expenses'] ?? 0)) / $c['total']) * 100, 1)
+                    'profit_ghs' => (float) (($c['revenue'] ?? 0) - ($container['expenses'] ?? 0)),
+                    'profit_margin' => ($c['revenue'] ?? 0) > 0
+                        ? round((($c['revenue'] - ($container['expenses'] ?? 0)) / $c['revenue']) * 100, 1)
                         : 0,
                 ]);
             })->values()->toArray();

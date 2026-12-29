@@ -344,29 +344,7 @@ class PaymentResource extends Resource
                     ->modalWidth('lg'),
                 Tables\Actions\DeleteAction::make()
                     ->after(function ($record) {
-                        // Update shipment totals after deleting payment
-                        if ($record->shipment) {
-                            $shipment = $record->shipment;
-                            $totalPaid = $shipment->payments()->sum('amount');
-                            $shipment->paid = $totalPaid;
-
-                            if ($totalPaid >= $shipment->total && $shipment->total > 0) {
-                                $shipment->payment_status = 'paid';
-                            } elseif ($totalPaid > 0) {
-                                $shipment->payment_status = 'partial';
-                            } else {
-                                $shipment->payment_status = 'pending';
-                            }
-
-                            $shipment->save();
-
-                            // Update invoice status
-                            if ($shipment->invoice) {
-                                $shipment->invoice->update([
-                                    'status' => $shipment->payment_status,
-                                ]);
-                            }
-                        }
+                        $record->shipment?->refresh()->recalculatePaymentStatus();
                     }),
             ])
             ->bulkActions([

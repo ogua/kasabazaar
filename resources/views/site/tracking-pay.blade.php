@@ -83,6 +83,19 @@
                         </div>
                      </div>
 
+                     @if ((float) $shipment->import_tax > 0 || (float) $shipment->late_fee > 0 || $shipment->payment_due_at)
+                     <p class="small mb-4">
+                        @if ((float) $shipment->import_tax > 0)
+                        The total includes ${{ number_format((float) $shipment->import_tax, 2) }} import duty and taxes.
+                        @endif
+                        @if ((float) $shipment->late_fee > 0)
+                        It includes a late payment fee of ${{ number_format((float) $shipment->late_fee, 2) }}.
+                        @elseif ($shipment->payment_due_at?->isFuture())
+                        Pay in full by {{ $shipment->payment_due_at->format('j F Y') }} to avoid a late fee.
+                        @endif
+                     </p>
+                     @endif
+
                      <form method="post" action="{{ route('tracking-payment.store', $trackingNumber) }}" id="track-pay-form"
                         data-fee-percent="{{ $feePercent }}" data-exchange-rate="{{ $exchangeRate ?? 0 }}" novalidate>
                         @csrf

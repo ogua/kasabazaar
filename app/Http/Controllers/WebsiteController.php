@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Blog;
 use App\Models\Shipment;
+use App\Services\Estimator\ShippingEstimator;
 use App\Services\PublicInvestorMetrics;
 use App\Services\PublicMarketShowcase;
 use App\Services\PublicShipmentTracking;
@@ -118,10 +119,11 @@ class WebsiteController extends Controller
     /**
      * The homepage, with the client-only version of the investors page's growth charts.
      */
-    public function home(PublicInvestorMetrics $metrics): View
+    public function home(PublicInvestorMetrics $metrics, ShippingEstimator $estimator): View
     {
         return view('site.index', [
             'metrics' => $metrics->summary(),
+            'estimateItems' => array_values(array_filter($estimator->catalogue(), fn (array $item): bool => $item['featured'])),
         ]);
     }
 
@@ -175,6 +177,10 @@ class WebsiteController extends Controller
             'our-services' => ['monthly', '0.9'],
             'our-tracking' => ['monthly', '0.9'],
             'quote' => ['monthly', '0.9'],
+            'tools.shipping-estimator' => ['monthly', '0.9'],
+            'tools.container-fill' => ['monthly', '0.8'],
+            'tools.duty-estimator' => ['monthly', '0.8'],
+            'tools.cbm-calculator' => ['monthly', '0.7'],
             'about-us' => ['monthly', '0.8'],
             'our-companies' => ['monthly', '0.8'],
             'investors' => ['monthly', '0.7'],

@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Models\Product;
-use App\Http\Controllers\Api\V1\BaseApiController;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -14,7 +13,7 @@ class ProductController extends BaseApiController
         abort_unless(auth()->user()->can('view_any_product'), 403);
 
         $branchId = $this->resolveBranch($request);
-        $query    = Product::where(function ($q) use ($branchId) {
+        $query = Product::with('itemType')->where(function ($q) use ($branchId) {
             $q->where('branch_id', $branchId)->orWhereNull('branch_id');
         });
 
@@ -36,11 +35,11 @@ class ProductController extends BaseApiController
         $branchId = $this->resolveBranch($request);
 
         $request->validate([
-            'name'          => 'required|string|max:255',
-            'sku'           => 'nullable|string|max:100',
-            'category'      => 'nullable|string|max:100',
-            'weight'        => 'nullable|numeric|min:0',
-            'value'         => 'nullable|numeric|min:0',
+            'name' => 'required|string|max:255',
+            'sku' => 'nullable|string|max:100',
+            'category' => 'nullable|string|max:100',
+            'weight' => 'nullable|numeric|min:0',
+            'value' => 'nullable|numeric|min:0',
             'product_image' => 'nullable|image|max:2048',
         ]);
 
@@ -61,7 +60,7 @@ class ProductController extends BaseApiController
         abort_unless(auth()->user()->can('view_product'), 403);
 
         $branchId = $this->resolveBranch($request);
-        $product  = Product::where(function ($q) use ($branchId) {
+        $product = Product::where(function ($q) use ($branchId) {
             $q->where('branch_id', $branchId)->orWhereNull('branch_id');
         })->findOrFail($id);
 
@@ -73,14 +72,14 @@ class ProductController extends BaseApiController
         abort_unless(auth()->user()->can('update_product'), 403);
 
         $branchId = $this->resolveBranch($request);
-        $product  = Product::where('branch_id', $branchId)->findOrFail($id);
+        $product = Product::where('branch_id', $branchId)->findOrFail($id);
 
         $request->validate([
-            'name'          => 'sometimes|string|max:255',
-            'sku'           => 'nullable|string|max:100',
-            'category'      => 'nullable|string|max:100',
-            'weight'        => 'nullable|numeric|min:0',
-            'value'         => 'nullable|numeric|min:0',
+            'name' => 'sometimes|string|max:255',
+            'sku' => 'nullable|string|max:100',
+            'category' => 'nullable|string|max:100',
+            'weight' => 'nullable|numeric|min:0',
+            'value' => 'nullable|numeric|min:0',
             'product_image' => 'nullable|image|max:2048',
         ]);
 
@@ -100,7 +99,7 @@ class ProductController extends BaseApiController
         abort_unless(auth()->user()->can('delete_product'), 403);
 
         $branchId = $this->resolveBranch($request);
-        $product  = Product::where('branch_id', $branchId)->findOrFail($id);
+        $product = Product::where('branch_id', $branchId)->findOrFail($id);
         $product->delete();
 
         return $this->success(null, 'Product deleted.');
@@ -109,15 +108,17 @@ class ProductController extends BaseApiController
     private function formatProduct(Product $p): array
     {
         return [
-            'id'            => $p->id,
-            'branch_id'     => $p->branch_id,
-            'name'          => $p->name,
-            'sku'           => $p->sku,
-            'category'      => $p->category,
-            'weight'        => $p->weight,
-            'value'         => $p->value,
-            'product_image' => $p->product_image ? asset('storage/' . $p->product_image) : null,
-            'created_at'    => $p->created_at,
+            'id' => $p->id,
+            'branch_id' => $p->branch_id,
+            'name' => $p->name,
+            'sku' => $p->sku,
+            'category' => $p->category,
+            'weight' => $p->weight,
+            'value' => $p->value,
+            'item_type' => $p->itemType ? ['id' => $p->itemType->id, 'name' => $p->itemType->name] : null,
+            'dimensions_in' => $p->dimensions(),
+            'product_image' => $p->product_image ? asset('storage/'.$p->product_image) : null,
+            'created_at' => $p->created_at,
         ];
     }
 }

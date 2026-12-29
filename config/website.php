@@ -77,6 +77,15 @@ return [
 
     'quote_response_time' => 'within 1 business day',
 
+    // The Tools menu (header, side menu, footer and the tabs on the tool pages themselves).
+    'tools' => [
+        ['route' => 'tools.shipping-estimator', 'label' => 'Shipping Estimator', 'note' => 'Price, tax and space in one go', 'icon' => 'fa-calculator'],
+        ['route' => 'tools.container-fill', 'label' => 'Container Fill Calculator', 'note' => 'See how much of a container you need', 'icon' => 'fa-boxes-stacked'],
+        ['route' => 'tools.duty-estimator', 'label' => 'Duty & Tax Estimator', 'note' => 'Import taxes on your goods in Ghana', 'icon' => 'fa-file-invoice-dollar'],
+        ['route' => 'tools.cbm-calculator', 'label' => 'Size & Weight Calculator', 'note' => 'Cubic metres, cubic feet and kilos', 'icon' => 'fa-ruler-combined'],
+        ['route' => 'our-tracking', 'label' => 'Track a Shipment', 'note' => 'Follow a tracking number', 'icon' => 'fa-location-crosshairs'],
+    ],
+
     // Published on the delivery policy, FAQ and quote pages; required for payment-processor compliance.
     'delivery_timeframes' => [
         [

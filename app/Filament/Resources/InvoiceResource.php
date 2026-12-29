@@ -332,30 +332,7 @@ class InvoiceResource extends Resource
                                 'change' => 0,
                             ]);
 
-                            // Update shipment paid amount
-                            $shipment = Shipment::where('id', $record->shipment?->id)->first();
-
-                            // $totalPaid = $shipment?->payments()->sum('amount') + $data['new_amount'];
-                            $totalPaid = $shipment?->payments()->sum('amount');
-                            $shipment->paid = $totalPaid;
-
-                            // Update payment status
-                            if ($totalPaid >= $shipment->total) {
-                                $shipment->payment_status = 'paid';
-                            } elseif ($totalPaid > 0) {
-                                $shipment->payment_status = 'partial';
-                            } else {
-                                $shipment->payment_status = 'pending';
-                            }
-
-                            $shipment->save();
-
-                            // Update invoice status if exists
-                            if ($shipment->invoice) {
-                                $shipment->invoice->update([
-                                    'status' => $shipment->payment_status,
-                                ]);
-                            }
+                            $record->shipment?->refresh()->recalculatePaymentStatus();
 
                             $body = ($data['new_currency'] ?? 'USD') === 'GHS'
                                 ? 'Payment of GH₵'.number_format($data['new_amount_ghs'], 2).' (equivalent to $'.number_format($data['new_amount_usd'], 2).') has been recorded.'

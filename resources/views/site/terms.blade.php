@@ -65,6 +65,16 @@
                      declared value of your shipment.</li>
                   <li>Charges may include freight, handling, consolidation, storage, customs duties and taxes, and
                      last-mile delivery.</li>
+                  <li>Shipments booked on or after {{ \App\Services\Billing\BillingSettings::effectiveFrom()->format('j F Y') }}
+                     carry import duty and taxes, worked out from the type and value of the items you ship and shown on your
+                     invoice. Where you do not tell us the value of an item, we use a typical value. Duty on vehicles is
+                     shown as an estimate and is payable when the vehicle is cleared.</li>
+                  <li>For the same shipments, the full balance is due within {{ \App\Services\Billing\BillingSettings::lateFeeDays() }} days of the
+                     shipment being created or priced, whichever is later. A one-time late fee of
+                     {{ \App\Services\Billing\BillingSettings::lateFeePercent() }}% is added to any balance still unpaid after that. We send reminders
+                     before and after the due date.</li>
+                  <li>Figures shown by the tools on this website are estimates. Your price is confirmed in writing before
+                     pickup.</li>
                   <li>Payments are processed securely through <strong>Paystack</strong>. We do not store your full card
                      details.</li>
                   <li>Shipments will not be released for delivery until all outstanding charges, including any duties

@@ -14,10 +14,14 @@ class ShipmentItem extends Model
 
     protected static string $auditLog = 'shipments';
 
+    /** @var list<string> */
+    protected static array $auditExcept = ['taxable_value', 'duty_percent', 'tax_amount', 'tax_billed'];
+
     protected function casts(): array
     {
         return [
             'is_vehicle' => 'boolean',
+            'tax_billed' => 'boolean',
         ];
     }
 

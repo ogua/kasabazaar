@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Enums\ShippingStatus;
+use App\Enums\TaxTreatment;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -37,6 +38,7 @@ class StoreShipmentRequest extends FormRequest
             'exchange_rate_at_shipment' => 'nullable|numeric|min:0',
             'vat_percentage' => 'nullable|numeric|min:0|max:100',
             'insurance_accepted' => 'nullable|boolean',
+            'tax_treatment' => ['nullable', Rule::enum(TaxTreatment::class)],
             'insurance' => 'nullable|numeric|min:0',
             'description' => 'nullable|string',
             'client_note' => 'nullable|string|max:2000',
@@ -58,6 +60,7 @@ class StoreShipmentRequest extends FormRequest
             'receivers.*.items.*.product_id' => 'nullable|uuid|exists:products,id',
             'receivers.*.items.*.quantity' => 'nullable|integer|min:1',
             'receivers.*.items.*.item_cost' => 'nullable|numeric|min:0',
+            'receivers.*.items.*.declared_value' => 'nullable|numeric|min:0',
             'receivers.*.items.*.box_no' => 'nullable|string',
             'receivers.*.items.*.is_vehicle' => 'nullable|boolean',
             'receivers.*.items.*.vin' => 'nullable|string|max:50',

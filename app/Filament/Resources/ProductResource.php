@@ -2,19 +2,21 @@
 
 namespace App\Filament\Resources;
 
-use Filament\Forms;
-use Filament\Tables;
-use App\Models\Product;
-use Filament\Forms\Form;
-use Filament\Tables\Table;
-use Filament\Facades\Filament;
-use Filament\Resources\Resource;
-use Filament\Forms\Components\Hidden;
-use Illuminate\Database\Eloquent\Builder;
-use Filament\Tables\Columns\TextInputColumn;
 use App\Filament\Resources\ProductResource\Pages;
-use Illuminate\Database\Eloquent\SoftDeletingScope;
-use App\Filament\Resources\ProductResource\RelationManagers;
+use App\Models\ItemType;
+use App\Models\Product;
+use App\Services\ProductTypeMatcher;
+use Filament\Facades\Filament;
+use Filament\Forms;
+use Filament\Forms\Components\Hidden;
+use Filament\Forms\Form;
+use Filament\Notifications\Notification;
+use Filament\Resources\Resource;
+use Filament\Tables;
+use Filament\Tables\Columns\TextInputColumn;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 
 class ProductResource extends Resource
 {
@@ -22,11 +24,10 @@ class ProductResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-rectangle-stack';
 
-    //protected static ?int $sort = 2;
+    // protected static ?int $sort = 2;
     protected static ?int $navigationSort = 6;
 
     protected static bool $isScopedToTenant = false;
-
 
     public static function form(Form $form): Form
     {
@@ -46,10 +47,14 @@ class ProductResource extends Resource
 
                     Forms\Components\TextInput::make('name')
                         ->required()
-                        ->maxLength(255),
+                        ->maxLength(255)
+                        ->live(onBlur: true)
+                        ->afterStateUpdated(self::suggestItemType(...)),
+
+                    self::itemTypeSelect(),
 
                     Hidden::make('category')
-                        ->default("Others"),
+                        ->default('Others'),
 
                     Hidden::make('weight')
                         ->default(0),
@@ -61,7 +66,6 @@ class ProductResource extends Resource
                 ->columns(2),
         ];
     }
-
 
     public static function formself(): array
     {
@@ -78,7 +82,11 @@ class ProductResource extends Resource
 
                     Forms\Components\TextInput::make('name')
                         ->required()
-                        ->maxLength(255),
+                        ->maxLength(255)
+                        ->live(onBlur: true)
+                        ->afterStateUpdated(self::suggestItemType(...)),
+
+                    self::itemTypeSelect(),
 
                     // Forms\Components\TextInput::make('sku')
                     //     ->label('SKU')
@@ -102,6 +110,8 @@ class ProductResource extends Resource
                         ->default(0),
 
                     Forms\Components\TextInput::make('value')
+                        ->label('Shipping charge for one ($)')
+                        ->helperText('Fills in the charge when this product is added to a shipment. Not what the goods are worth.')
                         ->required()
                         ->default(0)
                         ->numeric(),
@@ -112,7 +122,45 @@ class ProductResource extends Resource
 
                 ])
                 ->columns(2),
+
+            Forms\Components\Section::make('Measured size')
+                ->description('Only if this product differs from its item type. Blank uses the size of the type.')
+                ->schema([
+                    self::sizeInput('length_in', 'Length'),
+                    self::sizeInput('width_in', 'Width'),
+                    self::sizeInput('height_in', 'Height'),
+                ])
+                ->columns(3)
+                ->collapsible(),
         ];
+    }
+
+    private static function sizeInput(string $name, string $label): Forms\Components\TextInput
+    {
+        return Forms\Components\TextInput::make($name)
+            ->label($label)
+            ->suffix('in')
+            ->numeric()
+            ->minValue(0.1)
+            ->maxValue(9999)
+            ->requiredWith(array_values(array_diff(['length_in', 'width_in', 'height_in'], [$name])));
+    }
+
+    private static function itemTypeSelect(): Forms\Components\Select
+    {
+        return Forms\Components\Select::make('item_type_id')
+            ->label('Item type')
+            ->relationship('itemType', 'name', fn (Builder $query) => $query->orderBy('sort'))
+            ->searchable()
+            ->preload()
+            ->helperText('Gives the product its size, usual value and duty rate. Suggested from the name.');
+    }
+
+    private static function suggestItemType(?string $state, Forms\Set $set, Forms\Get $get): void
+    {
+        if (blank($get('item_type_id')) && filled($state)) {
+            $set('item_type_id', ProductTypeMatcher::typeFor($state)?->id);
+        }
     }
 
     public static function table(Table $table): Table
@@ -141,6 +189,20 @@ class ProductResource extends Resource
                     ->numeric()
                     ->sortable(),
 
+                Tables\Columns\TextColumn::make('itemType.name')
+                    ->label('Item type')
+                    ->placeholder('Not set')
+                    ->sortable(),
+
+                Tables\Columns\TextColumn::make('size')
+                    ->label('Size (in)')
+                    ->state(function (Product $record): ?string {
+                        $size = $record->dimensions();
+
+                        return $size ? implode(' × ', array_map(fn (float $side): string => (string) round($side, 1), $size)) : null;
+                    })
+                    ->placeholder('—'),
+
                 // TextInputColumn::make('value')
                 //     ->numeric()
                 //     ->sortable(),
@@ -158,14 +220,45 @@ class ProductResource extends Resource
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
+            ->modifyQueryUsing(fn (Builder $query) => $query->with('itemType'))
             ->filters([
-                //
+                Tables\Filters\Filter::make('needs_size_review')
+                    ->label('Needs size review')
+                    ->toggle()
+                    ->query(fn (Builder $query): Builder => $query->needsSizeReview()),
+
+                Tables\Filters\SelectFilter::make('item_type_id')
+                    ->label('Item type')
+                    ->relationship('itemType', 'name')
+                    ->searchable()
+                    ->preload(),
             ])
             ->actions([
                 Tables\Actions\EditAction::make(),
                 Tables\Actions\DeleteAction::make(),
             ])
             ->bulkActions([
+                Tables\Actions\BulkAction::make('set_item_type')
+                    ->label('Set item type')
+                    ->icon('heroicon-o-cube-transparent')
+                    ->visible(fn (): bool => auth()->user()?->can('update_product') ?? false)
+                    ->form([
+                        Forms\Components\Select::make('item_type_id')
+                            ->label('Item type')
+                            ->options(fn (): array => ItemType::query()->orderBy('sort')->pluck('name', 'id')->all())
+                            ->searchable()
+                            ->helperText('Leave blank for a mixed bundle that has no single size. It stops being listed for review.'),
+                    ])
+                    ->action(function (Collection $records, array $data): void {
+                        $records->each(fn (Product $product) => $product->update([
+                            'item_type_id' => $data['item_type_id'] ?? null,
+                            'size_reviewed_at' => now(),
+                        ]));
+
+                        Notification::make()->title($records->count().' product(s) updated.')->success()->send();
+                    })
+                    ->deselectRecordsAfterCompletion(),
+
                 Tables\Actions\BulkActionGroup::make([
                     Tables\Actions\DeleteBulkAction::make(),
                 ]),

@@ -191,6 +191,15 @@
             @else
             <div style="font-size: 14px; margin-top: 5px;">FULLY PAID</div>
             @endif
+            @if ((float) $shipment->import_tax > 0)
+            <div style="font-size: 13px; margin-top: 5px;">Includes ${{ number_format((float) $shipment->import_tax, 2) }} import duty and taxes</div>
+            @endif
+            @if ((float) $shipment->late_fee > 0)
+            <div style="font-size: 13px; margin-top: 5px;">Includes a late payment fee of ${{ number_format((float) $shipment->late_fee, 2) }}</div>
+            @endif
+            @if ($balance > 0 && $shipment->payment_due_at)
+            <div style="font-size: 13px; margin-top: 5px;">Please pay in full by {{ $shipment->payment_due_at->format('j F Y') }}</div>
+            @endif
         </div>
 
         <p class="message">

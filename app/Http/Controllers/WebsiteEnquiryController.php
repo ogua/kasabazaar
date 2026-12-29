@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\TaxTreatment;
 use App\Http\Requests\StoreWebsiteEnquiryRequest;
 use App\Models\ContactMessage;
 use App\Models\CustomerFeedback;
 use App\Models\Shipment;
 use App\Notifications\WebsiteEnquiryReceived;
+use App\Services\Estimator\ShippingEstimator;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
@@ -28,10 +30,17 @@ class WebsiteEnquiryController extends Controller
         'feedback' => 'Customer Feedback',
     ];
 
-    public function store(StoreWebsiteEnquiryRequest $request): Response
+    public function store(StoreWebsiteEnquiryRequest $request, ShippingEstimator $estimator): Response
     {
         $formType = $request->validated('form_type');
         $details = $request->details();
+
+        // Priced again here, so staff read our figures and not what the browser claims it showed.
+        if ($formType === 'quote' && $plan = $request->plan()) {
+            $treatment = TaxTreatment::tryFrom($plan['treatment'] ?? '') ?? TaxTreatment::Personal;
+            $details += ShippingEstimator::summary($estimator->estimate($plan['items'], $treatment));
+        }
+
         $sender = [
             'name' => $request->validated('name'),
             'email' => $request->validated('email'),

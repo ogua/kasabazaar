@@ -110,7 +110,7 @@ class PublicInvestorMetrics
             ->toBase()
             ->whereNotNull('created_at')
             ->where(fn ($query) => $query->whereNull('status')->orWhere('status', '<>', 'cancelled'))
-            ->get(['created_at', 'total']);
+            ->get(['created_at', 'revenue']);
 
         $revenueByMonth = [];
         $shipmentsByMonth = [];
@@ -118,7 +118,7 @@ class PublicInvestorMetrics
 
         foreach ($shipments as $shipment) {
             $date = CarbonImmutable::parse($shipment->created_at);
-            $amount = (float) $shipment->total;
+            $amount = (float) $shipment->revenue;
             $revenueByYear[$date->year] = ($revenueByYear[$date->year] ?? 0) + $amount;
 
             if ($date >= $readFrom) {

@@ -147,7 +147,7 @@ class ManagementKPIWidget extends BaseWidget
             if ($containerNumber) {
                 $query->where('container_number', $containerNumber);
             }
-            $avg = $query->avg('total') ?: 0;
+            $avg = $query->avg('revenue') ?: 0;
             $data[] = $avg;
         }
 
@@ -174,7 +174,7 @@ class ManagementKPIWidget extends BaseWidget
             if ($containerNumber) {
                 $query->where('container_number', $containerNumber);
             }
-            $revenue = $query->sum('total_ghs') ?: 0;
+            $revenue = $query->sum('revenue_ghs') ?: 0;
             $data[] = $revenue;
         }
 

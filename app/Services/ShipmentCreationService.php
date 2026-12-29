@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Invoice;
 use App\Models\Shipment;
 use App\Models\ShipmentUpdate;
+use App\Services\Billing\ShipmentTaxService;
 
 /**
  * The bookkeeping every new shipment needs, whichever screen created it: the
@@ -34,6 +35,9 @@ class ShipmentCreationService
      */
     public function finalise(Shipment $shipment): void
     {
+        // Before the invoice is made, so it is issued for the full amount.
+        app(ShipmentTaxService::class)->apply($shipment);
+
         $shipment->load('payments');
 
         $total = (float) $shipment->total;

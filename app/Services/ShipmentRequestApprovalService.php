@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Notifications\ShipmentRequestApproved;
 use App\Notifications\ShipmentRequestRejected;
 use App\Service\InvoiceService;
+use App\Services\Billing\ShipmentTotals;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 
@@ -48,7 +49,7 @@ class ShipmentRequestApprovalService
             // Default the cost to the sum of the requested items' estimated values
             $shippingCost = (float) ($options['shipping_cost'] ?? $request->itemsTotal());
             $vatPercentage = min(100, max(0, (float) ($options['vat_percentage'] ?? 0)));
-            $vat = round($shippingCost * $vatPercentage / 100, 2);
+            $vat = ShipmentTotals::vat($shippingCost, $vatPercentage);
             $insuranceAccepted = (bool) ($options['insurance_accepted'] ?? false);
             $insurance = $insuranceAccepted ? (float) ($options['insurance'] ?? 0) : 0.0;
 
@@ -74,7 +75,7 @@ class ShipmentRequestApprovalService
                 'vat' => $vat,
                 'insurance_accepted' => $insuranceAccepted,
                 'insurance' => $insurance,
-                'total' => round($shippingCost + $vat + $insurance, 2),
+                'total' => ShipmentTotals::compute($shippingCost, insurance: $insurance, vat: $vat),
             ]);
 
             $products = Product::whereIn('id', collect($request->receivers)->flatMap(fn ($r) => $r['items'] ?? [])->pluck('product_id'))

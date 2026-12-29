@@ -100,7 +100,7 @@ class ReportService
         $grouped = $shipments->groupBy('container_number');
 
         return $grouped->map(function ($containerShipments, $seq) {
-            $revenue = $containerShipments->sum('total');
+            $revenue = $containerShipments->sum('revenue');
             $directContainerExpenses = (float) Expense::query()
                 ->where('expense_for', ExpenseScope::Container)
                 ->where('container_number', $seq)
@@ -118,6 +118,7 @@ class ReportService
                     'phone' => $client?->phone ?? '',
                     'shipment_count' => $clientShipments->count(),
                     'total' => $total,
+                    'revenue' => $clientShipments->sum('revenue'),
                     'paid' => $paid,
                     'balance' => $balance,
                     'payment_status' => $balance <= 0 ? 'paid' : ($paid > 0 ? 'partial' : 'unpaid'),
@@ -217,7 +218,7 @@ class ReportService
                 'balance' => $shipment->total - $shipment->paid,
                 'expenses_usd' => $shipment->expenses->sum('amount_usd'),
                 'expenses_ghs' => $shipment->expenses->sum('amount_ghs'),
-                'net_profit' => $shipment->total - $shipment->expenses->sum('amount_usd'),
+                'net_profit' => $shipment->revenue - $shipment->expenses->sum('amount_usd'),
             ],
             'expenses' => $shipment->expenses,
             'payments' => $shipment->payments,
@@ -252,7 +253,7 @@ class ReportService
         });
         $payroll = $payrollQuery->sum('net_salary');
 
-        $shipmentRevenue = $shipments->sum('total');
+        $shipmentRevenue = $shipments->sum('revenue');
         $externalIncomeTotal = $externalIncome->sum('amount_usd');
         $totalRevenue = $shipmentRevenue + $externalIncomeTotal;
 

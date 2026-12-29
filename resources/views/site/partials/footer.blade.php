@@ -57,6 +57,12 @@
                      <li><a href="{{ route('our-services') }}#{!! $slug !!}">{!! $svc['label'] !!}</a></li>
                      @endforeach
                   </ul>
+                  <h3 class="widget-title mt-4">Tools</h3>
+                  <ul>
+                     @foreach (config('website.tools') as $tool)
+                     <li><a href="{{ route($tool['route']) }}">{{ $tool['label'] }}</a></li>
+                     @endforeach
+                  </ul>
                </div>
             </div>
 

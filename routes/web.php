@@ -9,6 +9,7 @@ use App\Http\Controllers\ManualReceiptController;
 use App\Http\Controllers\PublicShipmentController;
 use App\Http\Controllers\PublicShipmentRequestController;
 use App\Http\Controllers\ShippingController;
+use App\Http\Controllers\ToolsController;
 use App\Http\Controllers\TrackingPaymentController;
 use App\Http\Controllers\WebsiteController;
 use App\Http\Controllers\WebsiteEnquiryController;
@@ -37,6 +38,17 @@ Route::get('/investors', [WebsiteController::class, 'investors'])->name('investo
 Route::view('/our-services', 'site.services')->name('our-services');
 Route::view('/quote', 'site.quote')->name('quote');
 Route::get('/tracking', [WebsiteController::class, 'tracking'])->name('our-tracking');
+
+// Free planning tools. They share one item list, kept in the visitor's browser; prices, tax
+// and container space are always worked out here by tools.estimate.
+Route::redirect('/tools', '/tools/shipping-estimator');
+Route::prefix('tools')->name('tools.')->controller(ToolsController::class)->group(function () {
+    Route::get('shipping-estimator', 'shippingEstimator')->name('shipping-estimator');
+    Route::get('container-fill', 'containerFill')->name('container-fill');
+    Route::get('duty-estimator', 'dutyEstimator')->name('duty-estimator');
+    Route::view('cbm-calculator', 'site.tools.cbm')->name('cbm-calculator');
+    Route::post('estimate', 'estimate')->middleware('throttle:120,1')->name('estimate');
+});
 
 // Paying a shipment balance from the tracking page (USD, Paystack). The balance is
 // only shown after a phone or email check; receipts are public to whoever holds the reference.
