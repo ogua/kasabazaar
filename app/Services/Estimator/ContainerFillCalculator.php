@@ -27,9 +27,22 @@ class ContainerFillCalculator
     }
 
     /**
+     * The same figures for one container size.
+     *
+     * @param  string  $type  key in config('containers.types')
+     * @param  Collection<int, array<string, mixed>>  $lines
+     * @param  Collection<array-key, ItemType>  $suggestions
+     * @return array<string, mixed>
+     */
+    public function fillType(string $type, Collection $lines, Collection $suggestions): array
+    {
+        return $this->fillOne(config("containers.types.{$type}"), $lines, $suggestions);
+    }
+
+    /**
      * @param  array<string, mixed>  $container
      * @param  Collection<int, array<string, mixed>>  $lines
-     * @param  Collection<string, ItemType>  $suggestions
+     * @param  Collection<array-key, ItemType>  $suggestions
      * @return array<string, mixed>
      */
     private function fillOne(array $container, Collection $lines, Collection $suggestions): array

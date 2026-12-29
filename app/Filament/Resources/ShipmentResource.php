@@ -4,6 +4,7 @@ namespace App\Filament\Resources;
 
 use App\Enums\ShippingStatus;
 use App\Filament\Forms\WhatsappConsentToggle;
+use App\Filament\Pages\ContainerLoad;
 use App\Filament\Pages\MediaEvidence;
 use App\Filament\Resources\ShipmentResource\Pages;
 use App\Models\City;
@@ -1261,6 +1262,13 @@ class ShipmentResource extends Resource
                                     ->success()
                                     ->send();
                             }),
+
+                        Tables\Actions\Action::make('container_load')
+                            ->label('Container Load')
+                            ->icon('heroicon-m-cube')
+                            ->color('info')
+                            ->url(fn (Shipment $record): string => ContainerLoad::getUrl(['container' => $record->container_number]))
+                            ->visible(fn (Shipment $record): bool => filled($record->container_number)),
 
                         Tables\Actions\Action::make('media_evidence')
                             ->label('Media / Evidence')
