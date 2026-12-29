@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Notifications\Concerns\RetriesMail;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -18,7 +19,7 @@ use Symfony\Component\Mime\Email;
  */
 class WebsiteEnquiryReceived extends Notification implements ShouldQueue
 {
-    use Queueable;
+    use Queueable, RetriesMail;
 
     /**
      * @param  array{name: string, email: string, phone: string, sms_opt_in: bool, message: ?string}  $sender

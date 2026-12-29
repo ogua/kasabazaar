@@ -80,6 +80,7 @@
                   <div class="form-inner round">
                      <form id="ajax-contact" method="post" action="{{ route('website.enquiries.store') }}">
                         <input type="hidden" name="form_type" value="feedback">
+                        @include('site.partials.form-guard')
                         @csrf
                         <div class="row">
 

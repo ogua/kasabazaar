@@ -56,6 +56,7 @@
             <div class="col-lg-8 pt-5 pt-lg-0">
                <form id="ajax-contact" method="post" action="{{ route('website.enquiries.store') }}" class="quote-request-form">
                         <input type="hidden" name="form_type" value="quote">
+                        @include('site.partials.form-guard')
                         @csrf
 
                   <!-- Personal Info -->

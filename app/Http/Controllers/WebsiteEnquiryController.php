@@ -16,7 +16,8 @@ use Illuminate\Support\Facades\Notification;
 /**
  * Receives the public website's contact, quote and feedback forms. Contact and quote
  * requests become Contact Messages, feedback becomes Customer Feedback — so staff work
- * them in the admin panel — and every submission is also copied to the team's inboxes.
+ * them in the admin panel — and every submission is also copied to the team's inboxes,
+ * except suspected spam, which waits on its own tab in the admin with the reason.
  * Answers in plain text, which public/site/js/form.js shows to the visitor as-is.
  */
 class WebsiteEnquiryController extends Controller
@@ -49,10 +50,12 @@ class WebsiteEnquiryController extends Controller
             'message' => $request->validated('message'),
         ];
 
+        $spamReason = $request->spamReason($details);
+
         try {
             $formType === 'feedback'
-                ? $this->storeFeedback($sender, $request)
-                : $this->storeContactMessage(self::FORM_LABELS[$formType], $sender, $details);
+                ? $this->storeFeedback($sender, $request, $spamReason)
+                : $this->storeContactMessage(self::FORM_LABELS[$formType], $sender, $details, $spamReason);
         } catch (\Throwable $e) {
             Log::error('Website enquiry could not be saved', ['form' => $formType, 'error' => $e->getMessage()]);
 
@@ -60,7 +63,7 @@ class WebsiteEnquiryController extends Controller
         }
 
         $recipients = config('website.form_recipients');
-        if ($recipients) {
+        if ($recipients && $spamReason === null) {
             Notification::route('mail', $recipients)
                 ->notify(new WebsiteEnquiryReceived(self::FORM_LABELS[$formType], $sender, $details));
         }
@@ -72,7 +75,7 @@ class WebsiteEnquiryController extends Controller
      * @param  array{name: string, email: string, phone: string, sms_opt_in: bool, message: ?string}  $sender
      * @param  array<string, string>  $details
      */
-    private function storeContactMessage(string $subject, array $sender, array $details): void
+    private function storeContactMessage(string $subject, array $sender, array $details, ?string $spamReason): void
     {
         $body = collect($details)->map(fn (string $value, string $label): string => "{$label}: {$value}")->implode("\n");
 
@@ -88,13 +91,14 @@ class WebsiteEnquiryController extends Controller
             'subject' => $subject,
             'message' => $body !== '' ? $body : '(no message)',
             'status' => 'pending',
+            ...$this->spamColumn($spamReason),
         ]);
     }
 
     /**
      * @param  array{name: string, email: string, phone: string, sms_opt_in: bool, message: ?string}  $sender
      */
-    private function storeFeedback(array $sender, StoreWebsiteEnquiryRequest $request): void
+    private function storeFeedback(array $sender, StoreWebsiteEnquiryRequest $request, ?string $spamReason): void
     {
         $reference = trim((string) $request->validated('tracking_ref'));
         $shipment = $reference === '' ? null : Shipment::query()
@@ -112,6 +116,7 @@ class WebsiteEnquiryController extends Controller
             'rating' => (int) $request->validated('rating'),
             'comment' => $sender['message'],
             'status' => 'pending',
+            ...$this->spamColumn($spamReason),
             'type' => 'feedback',
             'shipment_id' => $shipment?->id,
             'meta' => array_filter([
@@ -120,6 +125,17 @@ class WebsiteEnquiryController extends Controller
                 'sms_opt_in' => $sender['sms_opt_in'],
             ], fn ($value): bool => $value !== null && $value !== ''),
         ]);
+    }
+
+    /**
+     * Left out for a genuine message: a deploy updates the code before the database, and an
+     * enquiry sent in between must still be saved.
+     *
+     * @return array{spam_reason?: string}
+     */
+    private function spamColumn(?string $spamReason): array
+    {
+        return $spamReason === null ? [] : ['spam_reason' => $spamReason];
     }
 
     private function plainText(string $message, int $status = 200): Response

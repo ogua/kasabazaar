@@ -2,23 +2,22 @@
 
 namespace App\Filament\Resources;
 
-use Filament\Forms;
-use Filament\Tables;
-use App\Models\Shipment;
-use Filament\Forms\Form;
-use Filament\Tables\Table;
+use App\Filament\Actions\SpamActions;
+use App\Filament\Resources\CustomerFeedbackResource\Pages;
 use App\Models\CustomerFeedback;
-use Filament\Resources\Resource;
-use Filament\Infolists\Infolist;
-use Illuminate\Support\Facades\Auth;
+use Filament\Forms;
 use Filament\Forms\Components\Select;
-use Filament\Support\Enums\FontWeight;
-use Filament\Infolists\Components\Grid;
-use Filament\Tables\Filters\SelectFilter;
+use Filament\Forms\Form;
+use Filament\Infolists\Components\ImageEntry;
 use Filament\Infolists\Components\Section;
 use Filament\Infolists\Components\TextEntry;
-use Filament\Infolists\Components\ImageEntry;
-use App\Filament\Resources\CustomerFeedbackResource\Pages;
+use Filament\Infolists\Infolist;
+use Filament\Resources\Resource;
+use Filament\Support\Enums\FontWeight;
+use Filament\Tables;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Table;
+use Illuminate\Support\Facades\Auth;
 
 class CustomerFeedbackResource extends Resource
 {
@@ -36,12 +35,12 @@ class CustomerFeedbackResource extends Resource
 
     public static function getNavigationBadge(): ?string
     {
-        return static::getModel()::where('status', 'pending')->count() ?: null;
+        return static::getModel()::notSpam()->where('status', 'pending')->count() ?: null;
     }
 
     public static function getNavigationBadgeColor(): ?string
     {
-        return static::getModel()::where('status', 'pending')->count() > 0 ? 'warning' : 'primary';
+        return static::getModel()::notSpam()->where('status', 'pending')->count() > 0 ? 'warning' : 'primary';
     }
 
     public static function form(Form $form): Form
@@ -203,7 +202,7 @@ class CustomerFeedbackResource extends Resource
 
                 Tables\Columns\TextColumn::make('rating')
                     ->label('Rating')
-                    ->formatStateUsing(fn ($state) => str_repeat('★', $state) . str_repeat('☆', 5 - $state))
+                    ->formatStateUsing(fn ($state) => str_repeat('★', $state).str_repeat('☆', 5 - $state))
                     ->color(fn ($state) => match (true) {
                         $state >= 4 => 'success',
                         $state >= 3 => 'warning',
@@ -236,6 +235,7 @@ class CustomerFeedbackResource extends Resource
                     ->label('Phone')
                     ->toggleable(isToggledHiddenByDefault: true),
 
+                SpamActions::reasonColumn(),
                 Tables\Columns\TextColumn::make('created_at')
                     ->label('Submitted')
                     ->dateTime('M j, Y g:i A')
@@ -298,7 +298,7 @@ class CustomerFeedbackResource extends Resource
                             'status' => $data['status'],
                         ];
 
-                        if (!empty($data['resolution_notes'])) {
+                        if (! empty($data['resolution_notes'])) {
                             $updateData['resolution_notes'] = $data['resolution_notes'];
                         }
 
@@ -319,7 +319,7 @@ class CustomerFeedbackResource extends Resource
                         $token = CustomerFeedback::generateComplaintToken();
                         $record->update(['complaint_token' => $token]);
 
-                        $url = url('/complaint/' . $token);
+                        $url = url('/complaint/'.$token);
 
                         \Filament\Notifications\Notification::make()
                             ->title('Complaint Link Generated')
@@ -333,9 +333,9 @@ class CustomerFeedbackResource extends Resource
                     ->label('Copy Link')
                     ->icon('heroicon-o-clipboard')
                     ->color('info')
-                    ->visible(fn (CustomerFeedback $record) => !empty($record->complaint_token))
+                    ->visible(fn (CustomerFeedback $record) => ! empty($record->complaint_token))
                     ->action(function (CustomerFeedback $record) {
-                        $url = url('/complaint/' . $record->complaint_token);
+                        $url = url('/complaint/'.$record->complaint_token);
 
                         \Filament\Notifications\Notification::make()
                             ->title('Complaint Link')
@@ -344,10 +344,12 @@ class CustomerFeedbackResource extends Resource
                             ->send();
                     }),
 
+                SpamActions::toggle(),
                 Tables\Actions\EditAction::make(),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
+                    ...SpamActions::bulk(),
                     Tables\Actions\DeleteBulkAction::make(),
                 ]),
             ]);
@@ -407,7 +409,7 @@ class CustomerFeedbackResource extends Resource
                             ->badge(),
                         TextEntry::make('rating')
                             ->label('Rating')
-                            ->formatStateUsing(fn ($state) => str_repeat('★', $state) . str_repeat('☆', 5 - $state))
+                            ->formatStateUsing(fn ($state) => str_repeat('★', $state).str_repeat('☆', 5 - $state))
                             ->color(fn ($state) => match (true) {
                                 $state >= 4 => 'success',
                                 $state >= 3 => 'warning',

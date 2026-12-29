@@ -163,6 +163,11 @@ recipients) in `config/website.php`, shared view data from `App\Services\PublicW
   `POST /enquiries` → `WebsiteEnquiryController`: contact/quote become `ContactMessage`, feedback becomes
   `CustomerFeedback`, and `WebsiteEnquiryReceived` copies each to `config('website.form_recipients')`. SMS consent is
   an optional checkbox stored as `sms_opt_in` — never make it a condition of sending the form.
+- **Form spam.** Every form includes `site.partials.form-guard` (hidden trap field + encrypted opening time).
+  `EnquirySpamFilter` holds a submission by setting `spam_reason`: it is saved, never emailed, and listed on the
+  "Suspected spam" tab in the admin. Nothing is discarded. Sales phrases are `config('website.spam_phrases')`.
+- **Mail retries.** `RetriesMail` on a queued notification retries dropped-connection emails (1, 5, 15, 30 min). SMTP 5xx
+  refusals are not retried, and SMS/WhatsApp are never sent twice (`RetryOnlyMail`).
 - **News** reads published `Blog` rows (`status = 1`); bodies go through `PublicWebsite::richText()`.
 - `/sitemap.xml` is generated from the routes and published posts; `public/robots.txt` points at it.
 

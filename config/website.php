@@ -75,6 +75,22 @@ return [
     */
     'form_recipients' => array_values(array_filter(array_map('trim', explode(',', (string) (env('WEBSITE_FORM_RECIPIENTS') ?: 'kasabazaar109@gmail.com,support@kasarose.com,support@kasabazaar.com'))))),
 
+    /*
+    | Wording that marks a website enquiry as a sales pitch rather than a customer. A match
+    | holds the message under "Suspected spam" in the admin instead of emailing it to the
+    | team (App\Services\EnquirySpamFilter). Lower case, matched as whole words; leave out
+    | anything a customer might write about a shipment.
+    */
+    'spam_phrases' => [
+        'google ads', 'facebook ads', 'meta ads', 'social media ads', 'online advertising',
+        'local seo', 'seo services', 'seo expert', 'seo agency', 'search engine optimization', 'ai search optimization',
+        'online visibility', 'online marketing', 'digital marketing', 'first page of google', 'rank on google', 'backlinks', 'guest post',
+        'facebook promotion', 'instagram promotion', 'linkedin promotion', 'twitter promotion',
+        'website design', 'website redesign', 'web design', 'website development', 'web development', 'explainer video', 'video to explain what you do',
+        'million messages', 'commercial offers', 'unsubscribe', 'contact form marketing', 'lead generation',
+        'scam service', 'crypto investment', 'forex trading',
+    ],
+
     'quote_response_time' => 'within 1 business day',
 
     // The Tools menu (header, side menu, footer and the tabs on the tool pages themselves).
