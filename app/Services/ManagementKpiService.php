@@ -40,8 +40,8 @@ class ManagementKpiService
                 ->when($containerNumber, fn ($query) => $query->where('container_number', $containerNumber));
         };
 
-        $avgShipmentValue = (float) $shipmentsIn($startDate, $endDate)->avg('total');
-        $monthRevenue = (float) $shipmentsIn($startDate, $endDate)->sum('total_ghs');
+        $avgShipmentValue = (float) $shipmentsIn($startDate, $endDate)->avg('revenue');
+        $monthRevenue = (float) $shipmentsIn($startDate, $endDate)->sum('revenue_ghs');
 
         // Collection efficiency: payments received against revenue generated.
         $monthPayments = (float) Payment::where('payment_type', 'credit')
@@ -62,7 +62,7 @@ class ManagementKpiService
 
         $activeClients = $shipmentsIn($startDate, $endDate)->distinct('client_id')->count('client_id');
 
-        $lastMonthRevenue = (float) $shipmentsIn($prevStartDate, $prevEndDate)->sum('total_ghs');
+        $lastMonthRevenue = (float) $shipmentsIn($prevStartDate, $prevEndDate)->sum('revenue_ghs');
         $revenueGrowth = $lastMonthRevenue > 0 ? (($monthRevenue - $lastMonthRevenue) / $lastMonthRevenue) * 100 : 0;
 
         $lastMonthShipments = $shipmentsIn($prevStartDate, $prevEndDate)->count();

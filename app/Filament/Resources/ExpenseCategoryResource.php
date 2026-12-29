@@ -42,7 +42,7 @@ class ExpenseCategoryResource extends Resource
                             ->relationship(
                                 'chartOfAccount',
                                 'name',
-                                fn ($query) => $query->where('type', AccountType::expense->value)
+                                fn ($query) => $query->where(fn ($account) => $account->where('type', AccountType::expense->value)->orWhere('code', 'LIA-IMPORT-TAX'))
                                     ->where('is_active', true)
                                     ->orderBy('sort_order')
                             )

@@ -7,6 +7,7 @@ use App\Models\ShipmentPaymentAttempt;
 use App\Notifications\Channels\SmsChannel;
 use App\Notifications\Channels\WhatsappChannel;
 use App\Notifications\Messages\WhatsappTemplateMessage;
+use App\Services\Billing\BillingSettings;
 use App\Services\Whatsapp\WhatsappSettings;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -25,6 +26,9 @@ use Illuminate\Notifications\Notification;
 class ShipmentAlert extends Notification implements ShouldQueue
 {
     use Queueable;
+
+    /** Events that ask for money rather than report on the shipment. */
+    public const PAYMENT_DEMANDS = ['payment_reminder', 'payment_due', 'late_fee_applied', 'payment_overdue'];
 
     private ?ShipmentPaymentAttempt $paymentAttempt = null;
 
@@ -65,6 +69,7 @@ class ShipmentAlert extends Notification implements ShouldQueue
         return match (true) {
             str_starts_with($event, 'status:') => 'status',
             in_array($event, ['container_cleared', 'container_update'], true) => 'container_update',
+            in_array($event, self::PAYMENT_DEMANDS, true) => 'payment_reminder',
             default => $event,
         };
     }
@@ -83,6 +88,7 @@ class ShipmentAlert extends Notification implements ShouldQueue
             'msc_updated' => [$name, $ref, $shipment->msc_tracking_number],
             'container_update' => [$name, $ref, $this->headline().$this->noteSuffix()],
             'payment_received' => [$name, $this->paymentAmount() ?? 'your payment', $ref],
+            'payment_reminder' => [$name, $ref, 'USD '.number_format($balance, 2), $this->sentence()],
             default => null,
         };
 
@@ -218,6 +224,10 @@ class ShipmentAlert extends Notification implements ShouldQueue
             'container_cleared' => 'Container cleared',
             'container_update' => 'Container update',
             'payment_received' => 'Payment received',
+            'payment_reminder' => 'Payment reminder',
+            'payment_due' => 'Payment due today',
+            'late_fee_applied' => 'Late payment fee added',
+            'payment_overdue' => 'Payment overdue',
             default => 'Shipment update',
         };
     }
@@ -241,6 +251,7 @@ class ShipmentAlert extends Notification implements ShouldQueue
             'container_cleared' => 'Your container has cleared customs.'.$this->noteSuffix(),
             'container_update' => 'Your container clearance status has been updated.'.$this->noteSuffix(),
             'payment_received' => $this->paymentSentence(),
+            'payment_reminder', 'payment_due', 'late_fee_applied', 'payment_overdue' => $this->paymentDemandSentence(),
             default => 'There is an update on your shipment.',
         };
     }
@@ -250,6 +261,28 @@ class ShipmentAlert extends Notification implements ShouldQueue
         $note = trim((string) ($this->context['note'] ?? ''));
 
         return $note === '' ? '' : ' Note: '.$note;
+    }
+
+    private function paymentDemandSentence(): string
+    {
+        $shipment = $this->shipment;
+        $dueOn = $shipment->payment_due_at?->format('M j, Y');
+        $percent = rtrim(rtrim(number_format(BillingSettings::lateFeePercent(), 2), '0'), '.');
+        $feeAhead = $dueOn && BillingSettings::lateFeeEnabled() && $shipment->late_fee_waived_at === null && (float) $shipment->late_fee <= 0;
+
+        return match ($this->event) {
+            'payment_due' => 'Payment for your shipment is due today.'
+                .($feeAhead ? " Pay in full today to avoid a one-time {$percent}% late fee." : ''),
+            'late_fee_applied' => "Payment was due on {$dueOn}. As stated on your invoice, a one-time late fee of USD "
+                .number_format((float) $shipment->late_fee, 2).' has been added.',
+            'payment_overdue' => $dueOn
+                ? "Payment for your shipment was due on {$dueOn} and is overdue. Please pay the balance, or contact us to agree a plan."
+                : 'The balance on your shipment is overdue. Please pay it, or contact us to agree a plan.',
+            default => $dueOn
+                ? "A friendly reminder that the balance on your shipment is due by {$dueOn}."
+                    .($feeAhead ? " A one-time {$percent}% late fee applies to any balance after that date." : '')
+                : 'A friendly reminder that there is a balance to pay on your shipment.',
+        };
     }
 
     private function paymentSentence(): string

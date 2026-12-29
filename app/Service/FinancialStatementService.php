@@ -305,8 +305,9 @@ class FinancialStatementService
      */
     private function addRecordsTrading(callable $add, int $year): void
     {
-        // shipments.total is denominated in USD, matching the presentation currency.
-        $add('INC-FREIGHT', (float) Shipment::whereYear('created_at', $year)->sum('total'));
+        // Shipment money is denominated in USD, matching the presentation currency. `revenue`
+        // is total less the import tax collected for the authorities, which is a liability.
+        $add('INC-FREIGHT', (float) Shipment::whereYear('created_at', $year)->sum('revenue'));
 
         // Income and expense records each snapshot their own exchange rate at the
         // transaction date, so their USD columns are used directly rather than
@@ -522,6 +523,8 @@ class FinancialStatementService
             $rate
         ));
 
+        $add('LIA-IMPORT-TAX', $this->importTaxHeld($period));
+
         // Retained earnings roll forward: whatever prior years closed at, plus this
         // year's result. Prior years come from account_balances, which is where a
         // manually keyed year records its own closing equity.
@@ -546,6 +549,23 @@ class FinancialStatementService
         }
 
         return $lines;
+    }
+
+    /**
+     * Import duty and taxes billed to customers and not yet passed on. Money paid over is an
+     * expense record in a category mapped to LIA-IMPORT-TAX: it settles this liability and,
+     * the account not being an expense, never reaches the profit and loss.
+     */
+    private function importTaxHeld(FiscalPeriod $period): float
+    {
+        $billed = (float) Shipment::where('created_at', '<=', $period->end_date->copy()->endOfDay())->sum('import_tax');
+
+        $remitted = (float) Expense::query()
+            ->whereDate('expense_date', '<=', $period->end_date)
+            ->whereHas('category.chartOfAccount', fn ($query) => $query->where('code', 'LIA-IMPORT-TAX'))
+            ->sum('amount_usd');
+
+        return round($billed - $remitted, 2);
     }
 
     /**

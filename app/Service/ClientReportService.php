@@ -68,7 +68,7 @@ class ClientReportService
             'period' => ['start' => $startDate->toDateString(), 'end' => $endDate->toDateString()],
             'total_clients' => $shipments->pluck('client_id')->unique()->count(),
             'total_shipments' => $totalShipments,
-            'total_revenue_usd' => (float) $shipments->sum('total'),
+            'total_revenue_usd' => (float) $shipments->sum('revenue'),
             'total_collected_usd' => (float) $shipments->sum('paid'),
             'total_outstanding_usd' => (float) ($shipments->sum('total') - $shipments->sum('paid')),
             'shipping_status_breakdown' => $shippingBreakdown,

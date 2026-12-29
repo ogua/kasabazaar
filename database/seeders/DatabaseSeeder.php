@@ -27,6 +27,7 @@ class DatabaseSeeder extends Seeder
             IncomeCategorySeeder::class,
             EcommerceSeeder::class,
             ChartOfAccountsSeeder::class,
+            ItemTypeSeeder::class,
         ]);
     }
 }

@@ -103,6 +103,7 @@ class ChartOfAccountsSeeder extends Seeder
     {
         $expenseMap = [
             'CUSTOMS' => 'EXP-CUSTOMS',
+            'IMPORT_TAX_REMITTED' => 'LIA-IMPORT-TAX',
             'TRANSPORT' => 'EXP-TRANSPORTATION',
             'STORAGE' => 'EXP-STORAGE',
             'DOCUMENTATION' => 'EXP-DOCUMENTATION',
@@ -164,6 +165,7 @@ class ChartOfAccountsSeeder extends Seeder
 
             'LIA-AP' => ['Accounts Payable', AccountSubtype::current_liability, 'Trade Payables'],
             'LIA-WHT' => ['Withholding Tax Payable', AccountSubtype::current_liability, 'Statutory Liabilities'],
+            'LIA-IMPORT-TAX' => ['Import Duty & Taxes Collected', AccountSubtype::current_liability, 'Statutory Liabilities'],
             'LIA-PAYE' => ['PAYE Payable', AccountSubtype::current_liability, 'Statutory Liabilities'],
             'LIA-SSNIT' => ['SSNIT Payable', AccountSubtype::current_liability, 'Statutory Liabilities'],
             'LIA-DIRECTOR' => ['Director Account', AccountSubtype::current_liability, 'Director & Related Parties'],

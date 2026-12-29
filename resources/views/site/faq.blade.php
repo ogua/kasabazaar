@@ -5,6 +5,15 @@
 
 @section('content')
 
+@php
+$billing = \App\Services\Billing\BillingSettings::class;
+$rules_start = $billing::effectiveFrom()->format('j F Y');
+$tax_answer = "Yes, for shipments booked from {$rules_start}. The tax depends on what you ship and what it is worth, and it is shown on your invoice. "
+    . 'Household goods for personal use pay a lower rate than goods for sale. Duty on a vehicle is paid when it is cleared in Ghana.';
+$late_answer = "For shipments booked from {$rules_start}, the full balance is due within {$billing::lateFeeDays()} days. "
+    . "If any of it is still unpaid after that, a one-time fee of {$billing::lateFeePercent()}% of the unpaid balance is added. You can pay in parts, and we remind you before the due date.";
+@endphp
+
    <!-- Promo Section Start -->
    <section class="promo-sec bg-cover jarallax" data-jarallax data-speed=".4">
       <img src="{{ asset('site/'.config('website.page_banner')) }}" alt="" class="jarallax-img">
@@ -156,6 +165,50 @@
                         </div>
                      </div>
                   </div>
+                  <div class="accordion-item">
+                     <h2 class="accordion-header" id="headingEight">
+                        <button class="accordion-button display-5 collapsed" type="button" data-bs-toggle="collapse"
+                           data-bs-target="#collapseEight" aria-expanded="false" aria-controls="collapseEight">
+                           How much will my shipment cost?
+                        </button>
+                     </h2>
+                     <div id="collapseEight" class="accordion-collapse collapse" aria-labelledby="headingEight"
+                        data-bs-parent="#tv-accordion">
+                        <div class="accordion-body">
+                           <p>Use our <a href="{{ route('tools.shipping-estimator') }}">Shipping Estimator</a>
+                              to add your items and see a price straight away. We confirm it in writing before pickup.</p>
+                        </div>
+                     </div>
+                  </div>
+                  <div class="accordion-item">
+                     <h2 class="accordion-header" id="headingNine">
+                        <button class="accordion-button display-5 collapsed" type="button" data-bs-toggle="collapse"
+                           data-bs-target="#collapseNine" aria-expanded="false" aria-controls="collapseNine">
+                           Do I pay import tax on my items?
+                        </button>
+                     </h2>
+                     <div id="collapseNine" class="accordion-collapse collapse" aria-labelledby="headingNine"
+                        data-bs-parent="#tv-accordion">
+                        <div class="accordion-body">
+                           <p>{{ $tax_answer }} Try the
+                              <a href="{{ route('tools.duty-estimator') }}">Duty &amp; Tax Estimator</a>.</p>
+                        </div>
+                     </div>
+                  </div>
+                  <div class="accordion-item">
+                     <h2 class="accordion-header" id="headingTen">
+                        <button class="accordion-button display-5 collapsed" type="button" data-bs-toggle="collapse"
+                           data-bs-target="#collapseTen" aria-expanded="false" aria-controls="collapseTen">
+                           What happens if I pay late?
+                        </button>
+                     </h2>
+                     <div id="collapseTen" class="accordion-collapse collapse" aria-labelledby="headingTen"
+                        data-bs-parent="#tv-accordion">
+                        <div class="accordion-body">
+                           <p>{{ $late_answer }}</p>
+                        </div>
+                     </div>
+                  </div>
                </div>
             </div>
          </div>
@@ -211,6 +264,12 @@ $faq_items = [
         'Call, email, or use our contact form — details for both our US and Ghana teams are on the Contact page.',
     ],
     ['How long does delivery take?', $delivery_answer],
+    [
+        'How much will my shipment cost?',
+        'Use our Shipping Estimator to add your items and see a price straight away. We confirm it in writing before pickup.',
+    ],
+    ['Do I pay import tax on my items?', $tax_answer],
+    ['What happens if I pay late?', $late_answer],
 ];
 
 $faq_json = json_encode([

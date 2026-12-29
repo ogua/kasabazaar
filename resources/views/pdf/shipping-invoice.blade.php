@@ -18,6 +18,12 @@
     $balance = max(0, $total - $amountPaid);
     $fullyPaid = $amountPaid > 0 && $balance <= 0;
 
+    // Set once the 2027 tax rules cover a shipment; older invoices keep their layout.
+    $taxed = $shipping->tax_rates !== null;
+    $taxPercent = $taxed && $shipping->tax_treatment === \App\Enums\TaxTreatment::Personal && ! $shipping->import_tax_overridden
+        ? (float) ($shipping->tax_rates['personal'] ?? 0)
+        : null;
+
     $invoiceDate = $shipping->created_at->format('j F Y');
     $companyName = config('group.company.name');
 @endphp
@@ -725,6 +731,9 @@
                             <tr>
                                 <th>Item</th>
                                 <th class="col-qty text-center">Qty</th>
+                                @if ($taxed)
+                                    <th class="col-charge text-right">Goods value</th>
+                                @endif
                                 <th class="col-charge text-right">Charge</th>
                             </tr>
                         </thead>
@@ -733,6 +742,9 @@
                                 <tr>
                                     <td>{{ $item->product?->name ?? 'N/A' }}</td>
                                     <td class="text-center">{{ $item->quantity }}</td>
+                                    @if ($taxed)
+                                        <td class="text-right">{{ (float) $item->taxable_value > 0 ? $money($item->taxable_value) : '—' }}</td>
+                                    @endif
                                     <td class="text-right">{{ $money($item->item_cost) }}</td>
                                 </tr>
                             @endforeach
@@ -784,6 +796,18 @@
                         <td>VAT ({{ number_format((float) $shipping->vat_percentage, 1) }}%)</td>
                         <td class="text-right">{{ $money($shipping->vat) }}</td>
                     </tr>
+                    @if ($taxed)
+                        <tr>
+                            <td>Import duty &amp; taxes{{ $taxPercent ? ' ('.($taxPercent + 0).'% of goods value'.((float) $shipping->import_tax_estimate_unbilled > 0 ? ', vehicles excluded' : '').')' : '' }}</td>
+                            <td class="text-right">{{ $money($shipping->import_tax) }}</td>
+                        </tr>
+                    @endif
+                    @if ((float) $shipping->late_fee > 0)
+                        <tr>
+                            <td>Late payment fee ({{ (float) $shipping->late_fee_percent }}%)</td>
+                            <td class="text-right">{{ $money($shipping->late_fee) }}</td>
+                        </tr>
+                    @endif
                     <tr class="spacer">
                         <td colspan="2"></td>
                     </tr>
@@ -835,8 +859,15 @@
 
     <div class="late-box">
         <span class="late-label">Late payment:</span>
-        <span class="late-text">A 1.5% late fee applies to any remaining balance after 30 days.</span>
+        <span class="late-text">A 1.5% late fee applies to any remaining balance after 30 days.@if ($shipping->payment_due_at && ! $fullyPaid && (float) $shipping->late_fee <= 0) Please pay in full by {{ $shipping->payment_due_at->format('j F Y') }}.@endif</span>
     </div>
+
+    @if ((float) $shipping->import_tax_estimate_unbilled > 0)
+        <div class="note">
+            <div class="label">Vehicle duty, payable on clearance</div>
+            <div class="value small">About {{ $money($shipping->import_tax_estimate_unbilled) }}. This is an estimate and is not part of the total above. Ghana customs sets the final amount when the vehicle arrives.</div>
+        </div>
+    @endif
 
     @if ($shipping->publicTrackingUrl())
         <a href="{{ $shipping->publicTrackingUrl() }}" target="_blank" class="track-box">

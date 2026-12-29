@@ -2,21 +2,25 @@
 
 namespace App\Filament\Widgets;
 
-use App\Models\Shipment;
-use App\Models\Receiver;
-use App\Models\State;
 use App\Models\Payment;
+use App\Models\Receiver;
+use App\Models\Shipment;
+use App\Models\State;
 use Filament\Widgets\Widget;
 use Livewire\Attributes\On;
 
 class TopStatesWidget extends Widget
 {
     protected static ?int $sort = 3;
-    protected int | string | array $columnSpan = 'full';
+
+    protected int|string|array $columnSpan = 'full';
+
     protected static string $view = 'filament.widgets.top-states-widget';
 
     public ?string $startDate = null;
+
     public ?string $endDate = null;
+
     public ?string $containerNumber = null;
 
     public function mount(): void
@@ -73,10 +77,10 @@ class TopStatesWidget extends Widget
                     'state_id' => $stateId,
                     'state_name' => $state ? $state->name : 'Unknown',
                     'shipment_count' => $shipments->count(),
-                    'total_revenue_usd' => $shipments->sum('total'),
-                    'total_revenue_ghs' => $shipments->sum('total_ghs'),
-                    'avg_shipment_value_usd' => $shipments->avg('total') ?: 0,
-                    'avg_shipment_value_ghs' => $shipments->avg('total_ghs') ?: 0,
+                    'total_revenue_usd' => $shipments->sum('revenue'),
+                    'total_revenue_ghs' => $shipments->sum('revenue_ghs'),
+                    'avg_shipment_value_usd' => $shipments->avg('revenue') ?: 0,
+                    'avg_shipment_value_ghs' => $shipments->avg('revenue_ghs') ?: 0,
                     'payments_received' => $paymentsReceived,
                     'payment_rate' => $paymentRate,
                     'payment_rate_class' => $paymentRate >= 80 ? 'success' : ($paymentRate >= 50 ? 'warning' : 'danger'),

@@ -123,6 +123,18 @@
                             <div class="text-muted small">VAT</div>
                             <div>${{ number_format((float) $shipment->vat, 2) }}</div>
                         </div>
+                        @if ((float) $shipment->import_tax > 0)
+                            <div class="col-md-3 mb-2">
+                                <div class="text-muted small">Import Duty &amp; Taxes</div>
+                                <div>${{ number_format((float) $shipment->import_tax, 2) }}</div>
+                            </div>
+                        @endif
+                        @if ((float) $shipment->late_fee > 0)
+                            <div class="col-md-3 mb-2">
+                                <div class="text-muted small">Late Payment Fee</div>
+                                <div>${{ number_format((float) $shipment->late_fee, 2) }}</div>
+                            </div>
+                        @endif
                         <div class="col-md-3 mb-2">
                             <div class="text-muted small">Total</div>
                             <div class="fw-bold">${{ number_format((float) $shipment->total, 2) }}</div>
@@ -137,7 +149,17 @@
                             <div class="text-muted small">Balance Due</div>
                             <div class="fw-bold text-danger">${{ number_format($balanceDue, 2) }}</div>
                         </div>
+                        @if ($balanceDue > 0 && $shipment->payment_due_at)
+                            <div class="col-md-3 mb-2">
+                                <div class="text-muted small">Pay By</div>
+                                <div>{{ $shipment->payment_due_at->format('M d, Y') }}</div>
+                            </div>
+                        @endif
                     </div>
+
+                    @if ((float) $shipment->import_tax_estimate_unbilled > 0)
+                        <p class="small mt-2 mb-0">Vehicle duty of about ${{ number_format((float) $shipment->import_tax_estimate_unbilled, 2) }} is payable on clearance and is not part of this total.</p>
+                    @endif
 
                     @if ($balanceDue > 0)
                         <form method="POST" action="{{ route('public-shipment-pay', $shipment->public_view_token) }}" class="row g-2 align-items-end mt-3">

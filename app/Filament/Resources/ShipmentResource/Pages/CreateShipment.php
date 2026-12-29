@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\ShipmentResource\Pages;
 
 use App\Enums\ShippingStatus;
+use App\Enums\TaxTreatment;
 use App\Filament\Forms\WhatsappConsentToggle;
 use App\Filament\Resources\ClientResource;
 use App\Filament\Resources\ProductResource;
@@ -10,11 +11,15 @@ use App\Filament\Resources\ShipmentResource;
 use App\Models\City;
 use App\Models\Client;
 use App\Models\Country;
+use App\Models\ItemType;
 use App\Models\Product;
 use App\Models\Receiver;
 use App\Models\Shipment;
 use App\Models\ShipmentItem;
 use App\Models\State;
+use App\Services\Billing\BillingSettings;
+use App\Services\Billing\ShipmentTaxService;
+use App\Services\Billing\ShipmentTotals;
 use App\Services\LocationLookup;
 use App\Services\ShipmentCreationService;
 use Filament\Facades\Filament;
@@ -26,6 +31,7 @@ use Filament\Resources\Pages\CreateRecord;
 use Icetalker\FilamentTableRepeater\Forms\Components\TableRepeater;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Auth as FacadesAuth;
+use Illuminate\Support\HtmlString;
 use Ysfkaya\FilamentPhoneInput\Forms\PhoneInput;
 
 class CreateShipment extends CreateRecord
@@ -42,7 +48,7 @@ class CreateShipment extends CreateRecord
     /**
      * Helper method to get item schema based on device
      */
-    protected static function getItemSchema(): array
+    protected static function getItemSchema(bool $withGoodsValue = true): array
     {
         $isMobile = request()->header('User-Agent') &&
                     preg_match('/Mobile|Android|iPhone|iPad/i', request()->header('User-Agent'));
@@ -60,6 +66,10 @@ class CreateShipment extends CreateRecord
 
                     if ($value !== null) {
                         $set('item_cost', self::lineValue($value, $get('quantity')));
+                    }
+
+                    if (self::productType($state)?->is_vehicle) {
+                        $set('is_vehicle', true);
                     }
                 })
                 ->helperText(fn (Forms\Get $get): ?string => blank($get('product_id')) && filled($get('requested_name'))
@@ -98,11 +108,21 @@ class CreateShipment extends CreateRecord
 
             Forms\Components\TextInput::make('item_cost')
                 ->required()
-                ->label('Value ($)')
+                ->label('Shipping charge ($)')
                 ->default(0)
                 ->numeric()
                 ->prefix('$')
                 ->live(onBlur: true),
+
+            Forms\Components\TextInput::make('declared_value')
+                ->label('Goods value ($)')
+                ->numeric()
+                ->minValue(0)
+                ->prefix('$')
+                ->live(onBlur: true)
+                ->placeholder(fn (Forms\Get $get): ?string => self::typicalValue($get('product_id'), $get('quantity')))
+                ->helperText('What the goods are worth, for import tax. Blank uses the usual value shown.')
+                ->visible(fn ($livewire): bool => $withGoodsValue && BillingSettings::taxes($livewire instanceof EditShipment ? $livewire->getRecord() : null)),
 
             Forms\Components\Toggle::make('is_vehicle')
                 ->label('This item is a vehicle')
@@ -152,6 +172,132 @@ class CreateShipment extends CreateRecord
         return round($unitValue * max(1, (int) $quantity), 2);
     }
 
+    private static function productType(?string $productId): ?ItemType
+    {
+        return filled($productId) ? Product::with('itemType')->find($productId)?->itemType : null;
+    }
+
+    private static function typicalValue(?string $productId, mixed $quantity): ?string
+    {
+        $value = (float) (self::productType($productId)?->typical_value_usd ?? 0);
+
+        return $value > 0 ? number_format($value * max(1, (int) $quantity), 2, '.', '') : null;
+    }
+
+    /**
+     * Keep the money fields in step with the items as they are added and edited.
+     *
+     * The subtotal follows the items only when their sum actually changes, so a subtotal or
+     * grand total staff typed on the last step is not put back by the next refresh, and
+     * opening an old shipment to edit it leaves its figures alone.
+     *
+     * @param  array<int|string, array<string, mixed>>  $items
+     */
+    private static function syncItems(array $items, Forms\Get $get, Forms\Set $set, ?Shipment $record): float
+    {
+        $subtotal = round(collect($items)->sum(fn (array $item): float => (float) ($item['item_cost'] ?? 0)), 2);
+        $known = $get('items_subtotal');
+        $changed = $known === null ? $record === null : abs((float) $known - $subtotal) >= 0.005;
+
+        if ($known === null || $changed) {
+            $set('items_subtotal', $subtotal);
+        }
+
+        if ($changed) {
+            $set('shipping_cost', $subtotal);
+            self::recalculateTotals($get, $set, $record);
+
+            return $subtotal;
+        }
+
+        $tax = self::taxPreview($get, $record);
+        $difference = round($tax['billed'] - (float) $get('import_tax'), 2);
+
+        if (abs($difference) >= 0.005) {
+            $set('import_tax', $tax['billed']);
+            $set('total', max(round((float) $get('total') + $difference, 2), 0));
+        }
+
+        return $subtotal;
+    }
+
+    /**
+     * Work the VAT, import tax and grand total out again from the fields on the form.
+     */
+    private static function recalculateTotals(Forms\Get $get, Forms\Set $set, ?Shipment $record): void
+    {
+        $subtotal = (float) $get('shipping_cost');
+        $vatPercentage = (float) $get('vat_percentage');
+        $vat = $vatPercentage > 0 ? ShipmentTotals::vat($subtotal, $vatPercentage) : (float) $get('vat');
+        $importTax = self::taxPreview($get, $record)['billed'];
+
+        $set('vat', $vat);
+        $set('import_tax', $importTax);
+        $set('total', ShipmentTotals::compute(
+            $subtotal,
+            (float) $get('discount'),
+            (float) $get('insurance'),
+            $vat,
+            $importTax,
+            (float) $get('late_fee'),
+        ));
+    }
+
+    /**
+     * The import tax for what is on the form right now.
+     *
+     * @return array{billed: float, vehicle_estimate: float, goods_tax: float, goods_value: float, assumed: int, missing: int}
+     */
+    private static function taxPreview(Forms\Get $get, ?Shipment $record): array
+    {
+        if (! BillingSettings::taxes($record)) {
+            return ['billed' => (float) $get('import_tax'), 'vehicle_estimate' => 0.0, 'goods_tax' => 0.0, 'goods_value' => 0.0, 'assumed' => 0, 'missing' => 0];
+        }
+
+        $treatment = $get('tax_treatment');
+        $calculation = ShipmentTaxService::calculate(
+            collect($get('receivers') ?? [])->flatMap(fn (array $receiver): array => array_values($receiver['items'] ?? [])),
+            $treatment instanceof TaxTreatment ? $treatment : (TaxTreatment::tryFrom((string) $treatment) ?? TaxTreatment::Personal),
+            $record?->tax_rates ?: BillingSettings::taxRates(),
+        );
+
+        $vehicleTax = (float) $get('vehicle_tax_billed');
+
+        return [
+            ...$calculation,
+            'billed' => $get('import_tax_overridden')
+                ? (float) $get('import_tax')
+                : ShipmentTaxService::billable($calculation['goods_tax'], $vehicleTax, (float) $get('shipping_cost')),
+            'vehicle_estimate' => $vehicleTax > 0 ? 0.0 : $calculation['vehicle_estimate'],
+        ];
+    }
+
+    private static function taxSummary(Forms\Get $get, ?Shipment $record): HtmlString
+    {
+        $tax = self::taxPreview($get, $record);
+        $lines = [
+            'Goods worth $'.number_format($tax['goods_value'], 2).'. Tax on goods: <strong>$'.number_format($tax['goods_tax'], 2).'</strong>.',
+        ];
+
+        if ($tax['vehicle_estimate'] > 0) {
+            $lines[] = 'Vehicle duty is about <strong>$'.number_format($tax['vehicle_estimate'], 2).'</strong>. It is shown to the client as payable on clearance, not billed, until you enter what customs assessed.';
+        }
+
+        if ($tax['assumed'] > 0) {
+            $lines[] = $tax['assumed'].' item(s) have no goods value, so the usual value for their type was used.';
+        }
+
+        if ($tax['missing'] > 0) {
+            $lines[] = '<span class="text-danger-600">'.$tax['missing'].' item(s) have no goods value and no item type, so they are not taxed. Enter a value or set the product\'s item type.</span>';
+        }
+
+        if ((float) $get('shipping_cost') <= 0) {
+            $lines[] = 'Nothing is billed until the shipment has a price.';
+        }
+
+        return new HtmlString(implode('<br>', $lines));
+    }
+
     /**
      * Pick the receiver's country from the dialling code of the phone just entered
      * (+233 → Ghana, +1 → United States), clearing a region and city that belonged
@@ -188,7 +334,7 @@ class CreateShipment extends CreateRecord
             ->defaultItems(1)
             ->itemLabel(fn (array $state): ?string => isset($state['product_id']) ? 'Item #' : 'New Item'
             )
-            ->schema(self::getItemSchema())
+            ->schema(self::getItemSchema(withGoodsValue: $relationship !== 'pickupitems'))
             ->columns($col);
 
         if ($relationship) {
@@ -320,6 +466,8 @@ class CreateShipment extends CreateRecord
 
                     Forms\Components\Hidden::make('status')->default('pickup'),
                     Forms\Components\Hidden::make('shipping_cost')->default(0),
+                    Forms\Components\Hidden::make('items_subtotal')->dehydrated(false),
+                    Forms\Components\Hidden::make('late_fee')->dehydrated(false),
                 ]),
 
             // Step 2: Items & Receiver Mode Selection
@@ -452,20 +600,9 @@ class CreateShipment extends CreateRecord
                                         ->label(''),
 
                                     Forms\Components\Placeholder::make('cost_total')
-                                        ->content(function ($get, $set) {
-                                            $items = $get('pickupitems') ?? [];
-                                            $subtotal = collect($items)
-                                                ->sum(fn ($item) => (float) ($item['item_cost'] ?? 0));
-
-                                            $discount = (float) ($get('discount') ?? 0);
-                                            $insurance = (float) ($get('insurance') ?? 0);
-                                            $total = max($subtotal - $discount + $insurance, 0);
-
-                                            $set('shipping_cost', $subtotal);
-                                            $set('total', $total);
-
-                                            return 'Total: $'.number_format($subtotal, 2);
-                                        })
+                                        ->content(fn (Forms\Get $get, Forms\Set $set, ?Shipment $record): string => 'Total: $'.number_format(
+                                            self::syncItems($get('pickupitems') ?? [], $get, $set, $record), 2
+                                        ))
                                         ->live()
                                         ->label(''),
                                 ]),
@@ -675,26 +812,12 @@ class CreateShipment extends CreateRecord
                                         ->label(''),
 
                                     Forms\Components\Placeholder::make('multi_cost_total')
-                                        ->content(function ($get, $set) {
-                                            $receivers = $get('receivers') ?? [];
-                                            $subtotal = 0;
-                                            foreach ($receivers as $receiver) {
-                                                if (isset($receiver['items']) && is_array($receiver['items'])) {
-                                                    foreach ($receiver['items'] as $item) {
-                                                        $subtotal += (float) ($item['item_cost'] ?? 0);
-                                                    }
-                                                }
-                                            }
-
-                                            $discount = (float) ($get('discount') ?? 0);
-                                            $insurance = (float) ($get('insurance') ?? 0);
-                                            $total = max($subtotal - $discount + $insurance, 0);
-
-                                            $set('shipping_cost', $subtotal);
-                                            $set('total', $total);
-
-                                            return 'Total: $'.number_format($subtotal, 2);
-                                        })
+                                        ->content(fn (Forms\Get $get, Forms\Set $set, ?Shipment $record): string => 'Total: $'.number_format(
+                                            self::syncItems(
+                                                collect($get('receivers') ?? [])->flatMap(fn (array $receiver): array => array_values($receiver['items'] ?? []))->all(),
+                                                $get, $set, $record
+                                            ), 2
+                                        ))
                                         ->live()
                                         ->label(''),
                                 ]),
@@ -895,9 +1018,10 @@ class CreateShipment extends CreateRecord
                                 ->label('Client Accepts Insurance')
                                 ->helperText('Does the client want their items to be insured?')
                                 ->live()
-                                ->afterStateUpdated(function ($state, callable $set) {
+                                ->afterStateUpdated(function ($state, Forms\Set $set, Forms\Get $get, ?Shipment $record): void {
                                     if (! $state) {
                                         $set('insurance', 0);
+                                        self::recalculateTotals($get, $set, $record);
                                     }
                                 })
                                 ->default(false),
@@ -908,15 +1032,61 @@ class CreateShipment extends CreateRecord
                                 ->numeric()
                                 ->live(onBlur: true)
                                 ->visible(fn ($get) => $get('insurance_accepted'))
-                                ->afterStateUpdated(function ($state, callable $set, callable $get) {
-                                    $subtotal = (float) ($get('shipping_cost') ?? 0);
-                                    $discount = (float) ($get('discount') ?? 0);
-                                    $insurance = (float) ($state ?? 0);
-                                    $vat = (float) ($get('vat') ?? 0);
-                                    $total = max($subtotal - $discount + $insurance + $vat, 0);
-                                    $set('total', $total);
-                                })
+                                ->afterStateUpdated(fn (Forms\Get $get, Forms\Set $set, ?Shipment $record) => self::recalculateTotals($get, $set, $record))
                                 ->default(0),
+                        ])
+                        ->columns(2),
+
+                    Forms\Components\Section::make('Import Duty & Taxes')
+                        ->description('Collected from the client for customs. Worked out from the goods value of each item and added to the invoice.')
+                        ->visible(fn (?Shipment $record): bool => BillingSettings::taxes($record))
+                        ->schema([
+                            Forms\Components\Select::make('tax_treatment')
+                                ->label('These goods are')
+                                ->options(TaxTreatment::class)
+                                ->default(TaxTreatment::Personal->value)
+                                ->required()
+                                ->native(false)
+                                ->live()
+                                ->afterStateUpdated(fn (Forms\Get $get, Forms\Set $set, ?Shipment $record) => self::recalculateTotals($get, $set, $record)),
+
+                            Forms\Components\TextInput::make('vehicle_tax_billed')
+                                ->label('Vehicle duty assessed by customs')
+                                ->helperText('Leave at 0 until customs has assessed the vehicle. The amount is then billed.')
+                                ->numeric()
+                                ->minValue(0)
+                                ->prefix('$')
+                                ->default(0)
+                                ->live(onBlur: true)
+                                ->afterStateUpdated(fn (Forms\Get $get, Forms\Set $set, ?Shipment $record) => self::recalculateTotals($get, $set, $record)),
+
+                            Forms\Components\Placeholder::make('import_tax_summary')
+                                ->hiddenLabel()
+                                ->content(fn (Forms\Get $get, ?Shipment $record): HtmlString => self::taxSummary($get, $record))
+                                ->columnSpanFull(),
+
+                            Forms\Components\Toggle::make('import_tax_overridden')
+                                ->label('Set the tax myself')
+                                ->helperText('Use this to correct or waive the tax. Enter 0 to waive it.')
+                                ->live()
+                                ->afterStateUpdated(fn (Forms\Get $get, Forms\Set $set, ?Shipment $record) => self::recalculateTotals($get, $set, $record)),
+
+                            Forms\Components\TextInput::make('import_tax')
+                                ->label('Import duty & taxes billed')
+                                ->numeric()
+                                ->minValue(0)
+                                ->prefix('$')
+                                ->default(0)
+                                ->readOnly(fn (Forms\Get $get): bool => ! $get('import_tax_overridden'))
+                                ->live(onBlur: true)
+                                ->afterStateUpdated(fn (Forms\Get $get, Forms\Set $set, ?Shipment $record) => self::recalculateTotals($get, $set, $record)),
+
+                            Forms\Components\TextInput::make('import_tax_note')
+                                ->label('Reason')
+                                ->maxLength(500)
+                                ->required(fn (Forms\Get $get): bool => (bool) $get('import_tax_overridden'))
+                                ->visible(fn (Forms\Get $get): bool => (bool) $get('import_tax_overridden'))
+                                ->columnSpanFull(),
                         ])
                         ->columns(2),
 
@@ -927,14 +1097,7 @@ class CreateShipment extends CreateRecord
                                 ->prefix('$')
                                 ->numeric()
                                 ->live(onBlur: true)
-                                ->afterStateUpdated(function ($state, callable $set, callable $get) {
-                                    $subtotal = (float) ($state ?? 0);
-                                    $discount = (float) ($get('discount') ?? 0);
-                                    $insurance = (float) ($get('insurance') ?? 0);
-                                    $vat = (float) ($get('vat') ?? 0);
-                                    $total = max($subtotal - $discount + $insurance + $vat, 0);
-                                    $set('total', $total);
-                                })
+                                ->afterStateUpdated(fn (Forms\Get $get, Forms\Set $set, ?Shipment $record) => self::recalculateTotals($get, $set, $record))
                                 ->default(0)
                                 // ->disabled()
                                 ->dehydrated(),
@@ -944,14 +1107,7 @@ class CreateShipment extends CreateRecord
                                 ->prefix('$')
                                 ->numeric()
                                 ->live(onBlur: true)
-                                ->afterStateUpdated(function ($state, callable $set, callable $get) {
-                                    $subtotal = (float) ($get('shipping_cost') ?? 0);
-                                    $discount = (float) ($state ?? 0);
-                                    $insurance = (float) ($get('insurance') ?? 0);
-                                    $vat = (float) ($get('vat') ?? 0);
-                                    $total = max($subtotal - $discount + $insurance + $vat, 0);
-                                    $set('total', $total);
-                                })
+                                ->afterStateUpdated(fn (Forms\Get $get, Forms\Set $set, ?Shipment $record) => self::recalculateTotals($get, $set, $record))
                                 ->default(0),
 
                             Forms\Components\TextInput::make('vat_percentage')
@@ -959,16 +1115,9 @@ class CreateShipment extends CreateRecord
                                 ->suffix('%')
                                 ->numeric()
                                 ->live(onBlur: true)
-                                ->afterStateUpdated(function ($state, callable $set, callable $get) {
-                                    $subtotal = (float) ($get('shipping_cost') ?? 0);
-                                    $vatPercentage = (float) ($state ?? 0);
-                                    $vat = $subtotal * ($vatPercentage / 100);
-                                    $set('vat', $vat);
-
-                                    $discount = (float) ($get('discount') ?? 0);
-                                    $insurance = (float) ($get('insurance') ?? 0);
-                                    $total = max($subtotal - $discount + $insurance + $vat, 0);
-                                    $set('total', $total);
+                                ->afterStateUpdated(function (Forms\Get $get, Forms\Set $set, ?Shipment $record): void {
+                                    $set('vat', ShipmentTotals::vat((float) $get('shipping_cost'), (float) $get('vat_percentage')));
+                                    self::recalculateTotals($get, $set, $record);
                                 })
                                 ->default(0),
 
@@ -976,10 +1125,24 @@ class CreateShipment extends CreateRecord
                                 ->label('VAT Amount')
                                 ->prefix('$')
                                 ->numeric()
-                               // ->readOnly()
                                 ->dehydrated()
-                                ->live()
+                                ->live(onBlur: true)
+                                ->afterStateUpdated(function (Forms\Get $get, Forms\Set $set, ?Shipment $record): void {
+                                    // A typed amount stands on its own; a percentage would overwrite it.
+                                    $set('vat_percentage', 0);
+                                    self::recalculateTotals($get, $set, $record);
+                                })
                                 ->default(0),
+
+                            Forms\Components\Placeholder::make('import_tax_line')
+                                ->label('Import Duty & Taxes')
+                                ->content(fn (Forms\Get $get): string => '$'.number_format((float) $get('import_tax'), 2))
+                                ->visible(fn (Forms\Get $get): bool => (float) $get('import_tax') > 0),
+
+                            Forms\Components\Placeholder::make('late_fee_line')
+                                ->label('Late Payment Fee')
+                                ->content(fn (Forms\Get $get): string => '$'.number_format((float) $get('late_fee'), 2))
+                                ->visible(fn (Forms\Get $get): bool => (float) $get('late_fee') > 0),
 
                             Forms\Components\TextInput::make('total')
                                 ->label('Grand Total')
@@ -1070,6 +1233,23 @@ class CreateShipment extends CreateRecord
         ];
     }
 
+    /**
+     * A cleared money field arrives as null, which these columns do not accept.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    public static function withTaxDefaults(array $data): array
+    {
+        foreach (['import_tax', 'vehicle_tax_billed'] as $field) {
+            if (array_key_exists($field, $data)) {
+                $data[$field] = $data[$field] ?? 0;
+            }
+        }
+
+        return $data;
+    }
+
     protected function getRedirectUrl(): string
     {
         return $this->getResource()::getUrl('upload-evidence', ['record' => $this->getRecord()]);
@@ -1089,6 +1269,7 @@ class CreateShipment extends CreateRecord
         $data['insurance_accepted'] = $data['insurance_accepted'] ?? false;
         $data['shipping_cost'] = $data['shipping_cost'] ?? 0;
         $data['total'] = $data['total'] ?? 0;
+        $data = self::withTaxDefaults($data);
 
         // Generate shipping reference using the shipped_at date
         $shipmentType = $this->data['shipment_type'] ?? 'new';

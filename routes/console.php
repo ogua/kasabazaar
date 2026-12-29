@@ -78,6 +78,39 @@ Schedule::command('app:reconcile-shipment-payments')
     ->withoutOverlapping()
     ->runInBackground();
 
+// Late payment, for shipments created from 2027 (see App\Services\Billing). The fee runs an hour
+// before the reminders so the fee notice replaces that day's reminder; both land in the
+// morning in the US and early afternoon in Ghana.
+Schedule::command('app:apply-late-fees')
+    ->dailyAt('13:00')
+    ->withoutOverlapping()
+    ->runInBackground()
+    ->onFailure(function () {
+        logger()->error('Scheduled app:apply-late-fees command failed.');
+    });
+
+Schedule::command('app:send-payment-reminders')
+    ->dailyAt('14:00')
+    ->withoutOverlapping()
+    ->runInBackground()
+    ->onFailure(function () {
+        logger()->error('Scheduled app:send-payment-reminders command failed.');
+    });
+
+// Monday-morning emails to staff: who owes money, and products with no size or tax rate.
+Schedule::command('app:payment-defaulters-digest')
+    ->weeklyOn(1, '08:00')
+    ->withoutOverlapping()
+    ->runInBackground()
+    ->onFailure(function () {
+        logger()->error('Scheduled app:payment-defaulters-digest command failed.');
+    });
+
+Schedule::command('app:flag-unsized-products')
+    ->weeklyOn(1, '08:15')
+    ->withoutOverlapping()
+    ->runInBackground();
+
 // Housekeeping. Failed jobs are kept a month for debugging; finished batches two days;
 // expired password-reset links are cleared so old tokens cannot be replayed.
 Schedule::command('queue:prune-failed', ['--hours' => 720])

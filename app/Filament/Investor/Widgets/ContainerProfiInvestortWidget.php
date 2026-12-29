@@ -104,14 +104,14 @@ class ContainerProfiInvestortWidget extends Widget
             $profitLossGhs = $paymentsReceivedGhs - $expensesGhs;
 
             // Calculate margin based on USD (primary currency for payments)
-            $totalRevenueUsd = $shipments->sum('total') ?: 1;
+            $totalRevenueUsd = $shipments->sum('revenue') ?: 1;
             $marginPercent = $totalRevenueUsd > 0 ? ($profitLossUsd / $totalRevenueUsd) * 100 : 0;
 
             return [
                 'container_ref' => $containerRef,
                 'shipment_count' => $shipments->count(),
-                'total_revenue_usd' => $shipments->sum('total'),
-                'total_revenue_ghs' => $shipments->sum('total_ghs'),
+                'total_revenue_usd' => $shipments->sum('revenue'),
+                'total_revenue_ghs' => $shipments->sum('revenue_ghs'),
                 'payments_received_usd' => $paymentsReceivedUsd,
                 'payments_received_ghs' => $paymentsReceivedGhs,
                 'expenses_usd' => $expensesUsd,

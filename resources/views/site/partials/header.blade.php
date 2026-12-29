@@ -29,10 +29,20 @@
       </div>
 
       <div class="mt-3">
+         <h5>Tools</h5>
+         <nav class="mt-4">
+            <ul class="vertical-menu">
+               @foreach (config('website.tools') as $tool)
+               <li><a href="{{ route($tool['route']) }}">{{ $tool['label'] }}</a></li>
+               @endforeach
+            </ul>
+         </nav>
+      </div>
+
+      <div class="mt-3">
          <h5>Quick Links</h5>
          <nav class="mt-4">
             <ul class="vertical-menu">
-               <li><a href="{{ route('our-tracking') }}">Track a Shipment</a></li>
                <li><a href="{{ route('our-projects') }}">Our Work</a></li>
                <li><a href="{{ route('our-blog') }}">News</a></li>
                <li><a href="{{ route('investors') }}">Investors</a></li>
@@ -170,6 +180,17 @@
                            </li>
                            <li class="nav-item">
                               <a class="nav-link{{ request()->routeIs('our-services') ? ' active' : '' }}" href="{{ route('our-services') }}">Services</a>
+                           </li>
+                           <li class="nav-item dropdown">
+                              <a class="nav-link dropdown-toggle{{ request()->routeIs('tools.*') ? ' active' : '' }}" href="{{ route('tools.shipping-estimator') }}"
+                                 role="button" data-bs-toggle="dropdown" aria-expanded="false">Tools</a>
+                              <ul class="dropdown-menu ksr-tools-menu">
+                                 @foreach (config('website.tools') as $tool)
+                                 <li><a class="dropdown-item{{ request()->routeIs($tool['route']) ? ' active' : '' }}" href="{{ route($tool['route']) }}">
+                                    <i class="fa-solid {{ $tool['icon'] }}" aria-hidden="true"></i>
+                                    <span><strong>{{ $tool['label'] }}</strong><small>{{ $tool['note'] }}</small></span></a></li>
+                                 @endforeach
+                              </ul>
                            </li>
                            <!-- <li class="nav-item">
                               <a class="nav-link{{ request()->routeIs('quote') ? ' active' : '' }}" href="{{ route('quote') }}">Request Quote</a>

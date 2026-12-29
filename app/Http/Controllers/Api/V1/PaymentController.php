@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Requests\StorePaymentRequest;
 use App\Http\Resources\PaymentResource;
 use App\Models\Payment;
-use App\Models\Shipment;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -53,16 +52,7 @@ class PaymentController extends BaseApiController
             ]
         ));
 
-        // Update shipment paid amount and payment_status
-        if ($payment->shipment_id) {
-            $shipment = Shipment::find($payment->shipment_id);
-            if ($shipment) {
-                $totalPaid = Payment::where('shipment_id', $shipment->id)->sum('amount');
-                $status = $totalPaid >= $shipment->total ? 'paid'
-                    : ($totalPaid > 0 ? 'partial' : 'pending');
-                $shipment->update(['paid' => $totalPaid, 'payment_status' => $status]);
-            }
-        }
+        $payment->shipment?->refresh()->recalculatePaymentStatus();
 
         return $this->success(new PaymentResource($payment->load(['shipment:id,shipping_reference', 'enteredBy:id,name'])), 'Payment recorded.', 201);
     }

@@ -27,6 +27,7 @@ class WhatsappSettings
             'msc_updated' => ['label' => 'Container tracking available', 'params' => ['Recipient name', 'Shipment ref', 'MSC tracking no.']],
             'container_update' => ['label' => 'Container cleared / updated', 'params' => ['Recipient name', 'Shipment ref', 'Update']],
             'payment_received' => ['label' => 'Shipment payment received', 'params' => ['Recipient name', 'Amount paid', 'Shipment ref']],
+            'payment_reminder' => ['label' => 'Payment reminder / overdue / late fee', 'params' => ['Recipient name', 'Shipment ref', 'Balance due', 'Message']],
             'pickup_request' => ['label' => 'Admin: new pickup request', 'params' => ['Client name', 'Client phone', 'Pickup location', 'Preferred pickup']],
         ],
         self::SENDER_MARKETPLACE => [

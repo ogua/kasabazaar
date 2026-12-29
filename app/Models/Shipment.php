@@ -3,9 +3,12 @@
 namespace App\Models;
 
 use App\Enums\ShippingStatus;
+use App\Enums\TaxTreatment;
 use App\Models\Concerns\Auditable;
 use App\Service\ExchangeRateService;
 use App\Services\Audit\Audit;
+use App\Services\Billing\BillingSettings;
+use App\Services\Billing\LateFeeService;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -20,13 +23,13 @@ class Shipment extends Model
     protected static string $auditLog = 'shipments';
 
     /** @var list<string> */
-    protected static array $auditExcept = ['total_ghs', 'container_number', 'client_sequence', 'total_shipment_sequence', 'msc_tracking_updated_at'];
+    protected static array $auditExcept = ['total_ghs', 'revenue', 'revenue_ghs', 'tax_rates', 'import_tax_estimate_unbilled', 'container_number', 'client_sequence', 'total_shipment_sequence', 'msc_tracking_updated_at'];
 
     /** @var list<string> */
     protected static array $auditRedacted = ['public_view_token', 'external_token'];
 
     /** @var list<string> */
-    protected static array $auditHighRisk = ['total', 'discount', 'insurance', 'exchange_rate_at_shipment', 'client_id', 'status', 'paid', 'payment_status'];
+    protected static array $auditHighRisk = ['total', 'discount', 'insurance', 'import_tax', 'tax_treatment', 'late_fee', 'payment_due_at', 'exchange_rate_at_shipment', 'client_id', 'status', 'paid', 'payment_status'];
 
     protected $guarded = ['id'];
 
@@ -62,6 +65,12 @@ class Shipment extends Model
         'total' => 'decimal:2',
         'total_ghs' => 'decimal:2',
         'msc_tracking_updated_at' => 'datetime',
+        'tax_treatment' => TaxTreatment::class,
+        'import_tax_overridden' => 'boolean',
+        'tax_rates' => 'array',
+        'payment_due_at' => 'datetime',
+        'late_fee_assessed_at' => 'datetime',
+        'late_fee_waived_at' => 'datetime',
     ];
 
     // Automatically update related items after saving
@@ -97,6 +106,11 @@ class Shipment extends Model
                     $shipping->client_sequence = $parsed['container_seq_year'];
                     $shipping->total_shipment_sequence = $parsed['client_seq'];
                 }
+            }
+
+            // The time to pay starts when there is a bill to pay: many shipments are booked at $0.
+            if (blank($shipping->payment_due_at) && $shipping->total > 0 && (! $shipping->exists || $shipping->isDirty('total'))) {
+                $shipping->payment_due_at = LateFeeService::dueDateFor($shipping);
             }
 
             // Recalculate GHS if total changes
@@ -360,6 +374,11 @@ class Shipment extends Model
         return $this->hasMany(Payment::class, 'shipment_id');
     }
 
+    public function paymentReminders(): HasMany
+    {
+        return $this->hasMany(PaymentReminder::class);
+    }
+
     public function receivers()
     {
         return $this->hasMany(Receiver::class, 'shipment_id');
@@ -463,7 +482,19 @@ class Shipment extends Model
      */
     public function getNetProfitUsdAttribute(): float
     {
-        return $this->total - $this->total_expenses_usd;
+        return $this->revenue - $this->total_expenses_usd;
+    }
+
+    /**
+     * What the company earns from this shipment in USD: the total less the import tax it only
+     * collects for customs. A generated column of the same name exists so queries can sum it;
+     * this keeps the figure right on a shipment changed since it was loaded.
+     */
+    public function getRevenueAttribute(mixed $stored): float
+    {
+        return array_key_exists('total', $this->attributes) && array_key_exists('import_tax', $this->attributes)
+            ? round((float) $this->total - (float) $this->import_tax, 2)
+            : (float) ($stored ?? $this->attributes['total'] ?? 0);
     }
 
     /**
@@ -484,11 +515,40 @@ class Shipment extends Model
     }
 
     /**
+     * The balance from the stored `paid` figure, for lists: no query per row.
+     */
+    public function balanceFromPaid(): float
+    {
+        return round(max((float) $this->total - (float) $this->paid, 0), 2);
+    }
+
+    /**
+     * Whole days past the due date, zero or less when not overdue. Shipments from before due
+     * dates existed are measured by the same payment terms, counted from their creation.
+     */
+    public function daysOverdue(): int
+    {
+        $dueAt = $this->payment_due_at ?? $this->created_at?->copy()->addDays(BillingSettings::lateFeeDays());
+
+        return $dueAt ? (int) $dueAt->copy()->startOfDay()->diffInDays(now()->startOfDay(), false) : 0;
+    }
+
+    /**
      * Re-derive `paid` / `payment_status` from the payment rows and mirror the
      * result onto the invoice. Call this after recording or removing a payment.
      */
     public function recalculatePaymentStatus(): void
     {
+        // Several screens hold a copy of the shipment loaded before the payment that brought
+        // them here, and that payment can change the total by reducing a late fee.
+        if ($this->exists && ! $this->isDirty('total')) {
+            $this->setRawAttributes([
+                ...$this->getAttributes(),
+                ...(array) static::query()->toBase()->where('id', $this->getKey())->first(['total', 'total_ghs', 'late_fee', 'late_fee_percent', 'late_fee_assessed_at']),
+            ]);
+            $this->syncOriginalAttributes(['total', 'total_ghs', 'late_fee', 'late_fee_percent', 'late_fee_assessed_at']);
+        }
+
         $paid = $this->amount_paid;
 
         $status = $paid <= 0
@@ -512,6 +572,7 @@ class Shipment extends Model
         }
 
         $this->invoice?->forceFill([
+            'total_amount' => $this->total,
             'status' => match ($status) {
                 'paid' => 'paid',
                 'partial' => 'partial',

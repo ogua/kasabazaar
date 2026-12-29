@@ -166,6 +166,35 @@ recipients) in `config/website.php`, shared view data from `App\Services\PublicW
 - **News** reads published `Blog` rows (`status = 1`); bodies go through `PublicWebsite::richText()`.
 - `/sitemap.xml` is generated from the routes and published posts; `public/robots.txt` points at it.
 
+### Item tax, due dates and late fees (shipments created from 1 January 2027)
+
+Rules live in `app/Services/Billing`; staff change rates, the start date and the on/off switches on the "Tax & Late
+Fees" page (`BillingSettings`, falling back to `config/billing.php`). Older shipments are never taxed, charged or
+reminded automatically.
+
+- **One total.** `ShipmentTotals::compute()` is the only formula: `max(subtotal - discount + insurance + VAT + import
+  tax, 0) + late fee`. Never add these up inline.
+- **Tax is not income.** `total` includes import tax. Use `revenue` / `revenue_ghs` (virtual columns, total minus tax)
+  for income and profit; use `total` for what a customer owes. The tax held is the `LIA-IMPORT-TAX` liability, reduced
+  by expenses in the "Import Tax Paid Over" category.
+- **Item tax.** `ShipmentTaxService::apply()` taxes each line on `declared_value` (or the item type's typical value).
+  Personal effects pay one rate, commercial goods the full build-up. Rates are copied to `shipments.tax_rates` the
+  first time, so a rate change never alters an issued invoice. Vehicle duty is an unbilled estimate until staff enter
+  `vehicle_tax_billed`. `item_cost` is the shipping charge, not the goods value.
+- **Late fee.** `LateFeeService` charges once, after `payment_due_at` (30 days from the first price), on what was owed
+  going by each payment's `paid_on`. It is only ever lowered; a waived fee never returns.
+- **Jobs** (`routes/console.php`): `app:apply-late-fees`, `app:send-payment-reminders`,
+  `app:payment-defaulters-digest`, `app:flag-unsized-products`. All accept `--dry-run`.
+- **Item types** (`item_types`) hold size, weight, guide price, typical value and duty. A product uses its own size,
+  else its type's. `ProductTypeMatcher` suggests a type from the name and returns null rather than guess at bundles.
+
+### Website tools (`/tools/*`)
+
+Shipping estimator, container fill, duty and size calculators, plus the homepage estimate band. One item list in
+`localStorage` follows the visitor (`public/site/js/ship-planner.js`); every figure comes from `POST /tools/estimate`
+(`App\Services\Estimator`), never from the browser. Public prices are `item_types.price_usd`; container sizes are in
+`config/containers.php`; the menu is `config('website.tools')`.
+
 ## Architecture Overview
 
 **Kasabazaar** is a multi-tenant shipping & logistics platform for KASAROSE LOGISTICS / Kasabazaar Limited (Ghana). It manages shipments, fleet, payroll, financials, and a cashbook — served via a Filament admin panel and a REST API consumed by a mobile app.

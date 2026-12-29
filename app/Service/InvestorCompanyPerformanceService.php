@@ -27,7 +27,7 @@ class InvestorCompanyPerformanceService
             ->select([
                 DB::raw("DATE_FORMAT(created_at, '%Y-%m') as month"),
                 DB::raw('COUNT(*) as shipment_count'),
-                DB::raw('SUM(total) as revenue_usd'),
+                DB::raw('SUM(revenue) as revenue_usd'),
             ])
             ->where('created_at', '>=', now()->subMonths($months)->startOfMonth())
             ->groupBy('month')
@@ -47,13 +47,13 @@ class InvestorCompanyPerformanceService
     {
         $base = Shipment::whereBetween('created_at', [$start, $end]);
         $count = (clone $base)->count();
-        $totalRevenue = (float) (clone $base)->sum('total');
+        $totalRevenue = (float) (clone $base)->sum('revenue');
 
         $byMonth = Shipment::whereBetween('created_at', [$start, $end])
             ->select([
                 DB::raw("DATE_FORMAT(created_at, '%Y-%m') as month"),
                 DB::raw('COUNT(*) as shipment_count'),
-                DB::raw('SUM(total) as revenue_usd'),
+                DB::raw('SUM(revenue) as revenue_usd'),
             ])
             ->groupBy('month')
             ->orderBy('month')

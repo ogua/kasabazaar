@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Enums\ShippingStatus;
+use App\Enums\TaxTreatment;
 use App\Http\Requests\StoreShipmentRequest;
 use App\Http\Requests\UpdateShipmentRequest;
 use App\Http\Resources\TrackingResource;
@@ -11,6 +12,9 @@ use App\Models\Shipment;
 use App\Models\ShipmentItem;
 use App\Models\ShipmentMedia;
 use App\Models\Tracking;
+use App\Services\Billing\LateFeeService;
+use App\Services\Billing\ShipmentTaxService;
+use App\Services\Billing\ShipmentTotals;
 use App\Services\LocationLookup;
 use App\Services\PublicShipmentTracking;
 use App\Services\ShipmentCreationService;
@@ -132,7 +136,7 @@ class ShipmentController extends BaseApiController
         $subtotal = (float) ($request->input('shipping_cost') ?? $itemsSubtotal);
         $discount = (float) ($request->input('discount') ?? 0);
         $vatPercentage = (float) ($request->input('vat_percentage') ?? 0);
-        $vat = round($subtotal * $vatPercentage / 100, 2);
+        $vat = ShipmentTotals::vat($subtotal, $vatPercentage);
         $insuranceAccepted = $request->boolean('insurance_accepted');
         $insurance = $insuranceAccepted ? (float) ($request->input('insurance') ?? 0) : 0.0;
 
@@ -158,7 +162,8 @@ class ShipmentController extends BaseApiController
                 'vat' => $vat,
                 'insurance_accepted' => $insuranceAccepted,
                 'insurance' => $insurance,
-                'total' => max(round($subtotal - $discount + $insurance + $vat, 2), 0),
+                'tax_treatment' => $request->input('tax_treatment') ?? TaxTreatment::Personal->value,
+                'total' => ShipmentTotals::compute($subtotal, $discount, $insurance, $vat),
                 'paid' => 0,
                 'recorded_by' => auth()->id(),
                 'external_token' => Shipment::generateExternalToken(),
@@ -190,6 +195,7 @@ class ShipmentController extends BaseApiController
                         'product_id' => $item['product_id'] ?? null,
                         'quantity' => $item['quantity'] ?? 1,
                         'item_cost' => $item['item_cost'] ?? 0,
+                        'declared_value' => $item['declared_value'] ?? null,
                         'box_no' => $item['box_no'] ?? null,
                         'is_vehicle' => $isVehicle,
                         'vin' => $isVehicle ? ($item['vin'] ?? null) : null,
@@ -263,10 +269,10 @@ class ShipmentController extends BaseApiController
             'estimated_delivery_date', 'shipping_cost', 'discount',
             'vat_percentage', 'insurance_accepted', 'insurance',
             'is_received', 'delivered_at', 'description', 'client_note',
-            'shipped_at', 'exchange_rate_at_shipment',
+            'shipped_at', 'exchange_rate_at_shipment', 'tax_treatment',
         ]);
 
-        $notNullableFields = ['shipping_cost', 'discount', 'insurance', 'vat_percentage', 'insurance_accepted'];
+        $notNullableFields = ['shipping_cost', 'discount', 'insurance', 'vat_percentage', 'insurance_accepted', 'tax_treatment'];
         foreach ($notNullableFields as $field) {
             if (array_key_exists($field, $data) && is_null($data[$field])) {
                 unset($data[$field]);
@@ -281,14 +287,18 @@ class ShipmentController extends BaseApiController
             $vatPercentage = (float) ($data['vat_percentage'] ?? $shipment->vat_percentage);
             $insuranceAccepted = (bool) ($data['insurance_accepted'] ?? $shipment->insurance_accepted);
             $insurance = $insuranceAccepted ? (float) ($data['insurance'] ?? $shipment->insurance) : 0.0;
-            $vat = round($subtotal * $vatPercentage / 100, 2);
+            $vat = ShipmentTotals::vat($subtotal, $vatPercentage);
 
-            $data = [...$data, 'insurance' => $insurance, 'vat' => $vat, 'total' => max(round($subtotal - $discount + $insurance + $vat, 2), 0)];
+            $data = [...$data, 'insurance' => $insurance, 'vat' => $vat, 'total' => ShipmentTotals::compute(
+                $subtotal, $discount, $insurance, $vat, (float) $shipment->import_tax, (float) $shipment->late_fee
+            )];
         }
 
         $shipment->update($data);
 
-        if (array_key_exists('total', $data)) {
+        if (array_key_exists('total', $data) || array_key_exists('tax_treatment', $data)) {
+            app(ShipmentTaxService::class)->apply($shipment);
+            app(LateFeeService::class)->reassess($shipment);
             $shipment->recalculatePaymentStatus();
         }
 
@@ -565,6 +575,8 @@ class ShipmentController extends BaseApiController
                     'box_no' => $i->box_no,
                     'quantity' => $i->quantity,
                     'item_cost' => $i->item_cost,
+                    'declared_value' => $i->declared_value,
+                    'tax_amount' => $i->tax_amount,
                     'product' => $i->product ? [
                         'id' => $i->product->id,
                         'name' => $i->product->name,
@@ -672,6 +684,12 @@ class ShipmentController extends BaseApiController
         $base['vat_percentage'] = $s->vat_percentage;
         $base['insurance'] = $s->insurance;
         $base['insurance_accepted'] = $s->insurance_accepted;
+        $base['discount'] = $s->discount;
+        $base['tax_treatment'] = $s->tax_treatment;
+        $base['import_tax'] = $s->import_tax;
+        $base['import_tax_payable_on_clearance'] = $s->import_tax_estimate_unbilled;
+        $base['late_fee'] = $s->late_fee;
+        $base['payment_due_at'] = $s->payment_due_at;
         $base['is_received'] = $s->is_received;
         $base['external_token'] = $s->external_token;
         $base['client_existence'] = $s->client_existence;
@@ -693,6 +711,8 @@ class ShipmentController extends BaseApiController
                     'box_no' => $i->box_no,
                     'quantity' => $i->quantity,
                     'item_cost' => $i->item_cost,
+                    'declared_value' => $i->declared_value,
+                    'tax_amount' => $i->tax_amount,
                     'product' => $i->product ? ['id' => $i->product->id, 'name' => $i->product->name] : null,
                 ]) : [],
             ]);

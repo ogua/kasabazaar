@@ -102,6 +102,8 @@ $heroSlides = config('website.hero_slides') ?? [];
    </section>
    <!-- Hero Section End -->
 
+   @include('site.partials.instant-estimate')
+
    <!-- Quick Track Section Start -->
    <section class="bg-shade py-5">
       <div class="container">

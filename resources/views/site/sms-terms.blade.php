@@ -93,7 +93,7 @@
                   <li>Pickup, arrival at our warehouse, loading and departure updates</li>
                   <li>In-transit updates and arrival at the port in Ghana</li>
                   <li>Sorting, out-for-delivery and delivery confirmation</li>
-                  <li>Payment and balance receipts</li>
+                  <li>Payment receipts, and reminders when a balance is due or overdue</li>
                   <li>Tracking-number and container-tracking updates</li>
                </ul>
                <p>These are transactional messages about your own shipment. <strong>We do not send marketing or

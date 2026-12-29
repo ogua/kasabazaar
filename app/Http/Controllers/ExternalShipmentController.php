@@ -3,12 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Models\City;
-use App\Models\State;
 use App\Models\Country;
 use App\Models\Receiver;
 use App\Models\Shipment;
-use Illuminate\Http\Request;
 use App\Models\ShipmentItem;
+use App\Models\State;
+use App\Services\Billing\ShipmentTaxService;
+use App\Services\Billing\ShipmentTotals;
+use Illuminate\Http\Request;
 
 class ExternalShipmentController extends Controller
 {
@@ -22,7 +24,7 @@ class ExternalShipmentController extends Controller
             ->with(['client', 'receivers.items.product'])
             ->first();
 
-        if (!$shipment) {
+        if (! $shipment) {
             return view('external.shipment-form-expired');
         }
 
@@ -64,7 +66,7 @@ class ExternalShipmentController extends Controller
             ->where('external_form_completed', false)
             ->first();
 
-        if (!$shipment) {
+        if (! $shipment) {
             return redirect()->route('external-shipment-expired');
         }
 
@@ -114,6 +116,7 @@ class ExternalShipmentController extends Controller
                     'product_id' => null, // Will need to be assigned by admin
                     'quantity' => $itemData['quantity'],
                     'item_cost' => $itemData['value'],
+                    'declared_value' => $itemData['value'],
                 ]);
             }
         }
@@ -122,8 +125,18 @@ class ExternalShipmentController extends Controller
         $totalItemCost = $shipment->items()->sum('item_cost');
         $shipment->update([
             'shipping_cost' => $totalItemCost,
-            'total' => $totalItemCost + ($shipment->insurance_accepted ? ($shipment->insurance ?? 0) : 0),
+            'total' => ShipmentTotals::compute(
+                (float) $totalItemCost,
+                (float) $shipment->discount,
+                $shipment->insurance_accepted ? (float) $shipment->insurance : 0.0,
+                (float) $shipment->vat,
+                (float) $shipment->import_tax,
+                (float) $shipment->late_fee,
+            ),
         ]);
+
+        app(ShipmentTaxService::class)->apply($shipment);
+        $shipment->recalculatePaymentStatus();
 
         return view('external.shipment-form-success', compact('shipment'));
     }

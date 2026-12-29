@@ -312,6 +312,18 @@
                         <td class="total-label">Invoice Total:</td>
                         <td class="total-value">${{ number_format((float) $shipment->total, 2) }}</td>
                     </tr>
+                    @if ((float) $shipment->import_tax > 0)
+                        <tr>
+                            <td class="total-label">Including import duty &amp; taxes:</td>
+                            <td class="total-value">${{ number_format((float) $shipment->import_tax, 2) }}</td>
+                        </tr>
+                    @endif
+                    @if ((float) $shipment->late_fee > 0)
+                        <tr>
+                            <td class="total-label">Including late payment fee:</td>
+                            <td class="total-value">${{ number_format((float) $shipment->late_fee, 2) }}</td>
+                        </tr>
+                    @endif
                     @if ($paid)
                         <tr>
                             <td class="total-label">Paid Before:</td>

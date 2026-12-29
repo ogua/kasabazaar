@@ -1177,27 +1177,7 @@ class ShipmentResource extends Resource
                                         'change' => 0,
                                     ]);
 
-                                    // Update shipment paid amount
-                                    $totalPaid = $record->payments()->sum('amount');
-                                    $record->paid = $totalPaid;
-
-                                    // Update payment status
-                                    if ($totalPaid >= $record->total) {
-                                        $record->payment_status = 'paid';
-                                    } elseif ($totalPaid > 0) {
-                                        $record->payment_status = 'partial';
-                                    } else {
-                                        $record->payment_status = 'pending';
-                                    }
-
-                                    $record->save();
-
-                                    // Update invoice status if exists
-                                    if ($record->invoice) {
-                                        $record->invoice->update([
-                                            'status' => $record->payment_status,
-                                        ]);
-                                    }
+                                    $record->refresh()->recalculatePaymentStatus();
 
                                     \Filament\Notifications\Notification::make()
                                         ->title('Payment Added')
