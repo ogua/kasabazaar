@@ -77,6 +77,43 @@
     @endif
 </div>
 
+@php
+    $carriedOver = $investment->interestPayouts()
+        ->where('kind', \App\Enums\InvestmentInterestPayoutKind::CarriedOver->value)
+        ->whereIn('status', ['due', 'processing', 'paid'])
+        ->orderBy('period_start')
+        ->get();
+@endphp
+@if ($carriedOver->isNotEmpty())
+    @php
+        $carriedTotal = $carriedOver->sum('amount');
+        $carriedPaid = $carriedOver->sum('amount_paid');
+        $carriedOutstanding = $carriedOver->sum(fn ($payout) => $payout->interestOutstanding());
+    @endphp
+    <div class="section">
+        <h2>Interest Carried Over</h2>
+        <p>
+            Interest of ${{ number_format($carriedTotal, 2) }} earned by the Lender before this loan, for the period
+            {{ $carriedOver->min('period_start')->format('F j, Y') }} to {{ $carriedOver->max('period_end')->format('F j, Y') }},
+            remains owed to the Lender separately from the payment schedule above. It does not form part of the
+            principal, does not earn further interest, and shall be paid by the Company in one or more payments as
+            funds allow.
+        </p>
+        <table>
+            <tr>
+                <th>Interest Owed (USD)</th>
+                <th>Paid to Date (USD)</th>
+                <th>Outstanding (USD)</th>
+            </tr>
+            <tr>
+                <td>{{ number_format($carriedTotal, 2) }}</td>
+                <td>{{ number_format($carriedPaid, 2) }}</td>
+                <td>{{ number_format($carriedOutstanding, 2) }}</td>
+            </tr>
+        </table>
+    </div>
+@endif
+
 <div class="section">
     <h2>Prepayment</h2>
     <p>{{ config('investment.legal.prepayment_clause') }}</p>

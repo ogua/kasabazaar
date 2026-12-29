@@ -50,9 +50,9 @@
                         @endforeach
                         <tr>
                             <td><strong>Total</strong></td>
-                            <td class="text-right"><strong>${{ number_format($conversion->total_principal_rolled, 2) }}</strong></td>
-                            <td class="text-right"><strong>${{ number_format($conversion->total_interest_rolled, 2) }}</strong></td>
-                            <td class="text-right"><strong>${{ number_format($conversion->total_amount, 2) }}</strong></td>
+                            <td class="text-right"><strong>${{ number_format($conversion->sources->sum('principal_at_conversion'), 2) }}</strong></td>
+                            <td class="text-right"><strong>${{ number_format($conversion->sources->sum('interest_at_conversion'), 2) }}</strong></td>
+                            <td class="text-right"><strong>${{ number_format($conversion->sources->sum('amount_rolled'), 2) }}</strong></td>
                         </tr>
                     </tbody>
                 </table>
