@@ -21,6 +21,7 @@ class ShipmentContainer extends Model
     protected $casts = [
         'is_cleared' => 'boolean',
         'cleared_at' => 'datetime',
+        'marked_full_at' => 'datetime',
     ];
 
     /**

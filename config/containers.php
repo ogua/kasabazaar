@@ -37,4 +37,13 @@ return [
     // Below this fill of the smallest container, sharing one costs less than hiring one.
     'shared_below_percent' => 70,
 
+    // Size assumed for our own containers until staff record another on the Container Load page.
+    'default_type' => '40hc',
+
+    // From this fill a container counts as nearly full.
+    'nearly_full_percent' => 90,
+
+    // With more than this share of its pieces unmeasured, a container's fill cannot be trusted.
+    'max_unsized_percent' => 20,
+
 ];
