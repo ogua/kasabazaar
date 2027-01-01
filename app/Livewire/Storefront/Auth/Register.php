@@ -111,7 +111,8 @@ class Register extends Component
         session()->regenerate();
         session()->forget(CartApi::GUEST_TOKEN_KEY);
 
-        $this->redirect(route('storefront.account.dashboard'), navigate: false);
+        // Back to where they were (e.g. checkout, or a guest order to save), else the dashboard.
+        $this->redirectIntended(route('storefront.account.dashboard'), navigate: false);
     }
 
     public function render()

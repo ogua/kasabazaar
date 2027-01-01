@@ -30,6 +30,11 @@
                 Cancel. The full amount, including delivery, is refunded to your original payment method.
             </p>
             <p>
+                Checked out as a guest? Email
+                <a href="mailto:{{ config('group.contact.email') }}">{{ config('group.contact.email') }}</a> with your
+                order number and we will cancel it for you.
+            </p>
+            <p>
                 Once an order shows as <strong>Dispatched</strong> it can no longer be cancelled — at that point it
                 becomes a return, covered by the rest of this policy.
             </p>
@@ -95,9 +100,10 @@
                 <li>We check the item at the warehouse. If it passes, we send it back to the vendor and your refund is processed; if it does not meet the grounds for return, we tell you why.</li>
             </ol>
             <p>
-                Checked out as a guest? Email
+                Checked out as a guest? Open the private link in your order email instead of My Orders, and choose
+                <strong>Request a return</strong> there. If you have lost the link, email
                 <a href="mailto:{{ config('group.contact.email') }}">{{ config('group.contact.email') }}</a> with your
-                order number instead.
+                order number.
             </p>
             <p><strong>Do not send an item back before your return is authorised</strong> — unauthorised returns cannot be tracked or refunded.</p>
         </section>

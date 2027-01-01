@@ -11,6 +11,10 @@
         </select>
     </div>
 
+    @if (session('order_saved'))
+        <x-storefront.ui.alert variant="success" class="mb-4">{{ session('order_saved') }}</x-storefront.ui.alert>
+    @endif
+
     @if ($error)
         <x-storefront.ui.alert variant="error">{{ $error }}</x-storefront.ui.alert>
     @else

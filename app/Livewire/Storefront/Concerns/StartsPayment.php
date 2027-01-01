@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Log;
 /**
  * Hands an order group to the payment gateway the backend picks for it.
  * Shared by cart checkout, auction checkout and "Complete payment" on an
- * unpaid order, so all three follow the same Paystack / Stripe hand-off.
+ * unpaid order (account or guest), so they all follow the same Paystack / Stripe hand-off.
  */
 trait StartsPayment
 {
@@ -19,7 +19,17 @@ trait StartsPayment
      */
     protected function startPayment(CheckoutApi $checkoutApi, string $orderGroupId): ?string
     {
-        $payment = $checkoutApi->initiatePayment($orderGroupId);
+        return $this->handOffPayment($checkoutApi->initiatePayment($orderGroupId), $orderGroupId);
+    }
+
+    /**
+     * Sends the shopper to the gateway for a payment the backend has already
+     * opened. Guest payments start through their own endpoint and join here.
+     *
+     * @param  array<string, mixed>  $payment
+     */
+    protected function handOffPayment(array $payment, string $orderGroupId): ?string
+    {
         $gateway = $payment['gateway'] ?? null;
 
         if ($gateway === 'paystack' && ! empty($payment['authorization_url'])) {

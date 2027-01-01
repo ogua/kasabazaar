@@ -15,6 +15,32 @@
     <div class="grid lg:grid-cols-3 gap-8">
         <div class="lg:col-span-2 space-y-8">
             <div>
+                @if ($isGuest)
+                    <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 mb-4">
+                        <h2 class="font-display font-semibold text-lg text-navy-900">Your details</h2>
+                        @unless ($orderGroupId)
+                            <p class="text-sm text-muted">Have an account? <button type="button" wire:click="signIn" class="font-semibold text-navy-900 underline underline-offset-4 hover:text-accent">Sign in</button></p>
+                        @endunless
+                    </div>
+
+                    @if ($orderGroupId)
+                        <div class="border border-border rounded-lg p-4 text-sm">
+                            <p class="font-semibold text-fg">{{ $full_name }} &middot; {{ $phone }}</p>
+                            <p class="text-muted">{{ collect([$street, $city, $region])->filter()->implode(', ') }}</p>
+                            <p class="text-muted">{{ $email }}</p>
+                        </div>
+                    @else
+                        <div class="border border-border rounded-lg p-4">
+                            <div class="mb-4">
+                                <label for="guest-email" class="block text-sm font-medium text-fg mb-1.5">Email</label>
+                                <input id="guest-email" type="email" wire:model="email" autocomplete="email" required aria-describedby="guest-email-hint @error('email') guest-email-error @enderror" @error('email') aria-invalid="true" @enderror class="w-full border border-border rounded-sm px-3 py-2.5 text-sm bg-surface focus:outline-none focus-visible:outline-2 focus-visible:outline-accent">
+                                @error('email') <p id="guest-email-error" class="text-error text-xs mt-1">{{ $message }}</p> @enderror
+                                <p id="guest-email-hint" class="text-xs text-muted mt-1">Your private order link goes here. You need it to follow your order and pay for delivery.</p>
+                            </div>
+                            <x-storefront.address-fields prefix="guest-address" />
+                        </div>
+                    @endif
+                @else
                 <h2 class="font-display font-semibold text-lg text-navy-900 mb-4">Delivery Address</h2>
 
                 <div class="space-y-3">
@@ -42,6 +68,7 @@
                     <button type="button" wire:click="$set('showNewAddressForm', true)" class="mt-4 text-sm font-medium text-navy-500 hover:text-accent">
                         + Add a new address
                     </button>
+                @endif
                 @endif
             </div>
 
@@ -179,6 +206,14 @@
                 </dl>
                 <p class="text-xs text-muted mt-2 mb-4">Delivery and KASAROSE shipping costs are set by our shipping team after you order. You will be notified to pay them, and our delivery team then contacts you to plan the delivery. Any tax is added to your order total when you place the order.</p>
 
+                @if ($isGuest && ! $orderGroupId)
+                    <p class="text-xs text-muted mb-4">Please pay within {{ config('group.guest_checkout.payment_hours') }} hours of ordering. After that an unpaid order is cancelled.</p>
+                @endif
+
+                @if ($errors->any())
+                    <p class="lg:hidden text-error text-sm mb-3" role="alert">Please check the highlighted details above.</p>
+                @endif
+
                 @if ($error)
                     {{-- Repeated beside the button so it is visible on phones, where the top of the page is off-screen. --}}
                     <p class="lg:hidden text-error text-sm mb-3" role="alert">{{ $error }}</p>
@@ -195,6 +230,9 @@
                     <span wire:loading.remove wire:target="placeOrder" class="inline-flex items-center gap-2"><x-storefront.icon name="lock" class="w-4 h-4" /> {{ $orderGroupId ? 'Retry payment' : 'Place Order & Pay' }}</span>
                     <span wire:loading wire:target="placeOrder" class="inline-flex items-center gap-2"><x-storefront.ui.spinner class="w-4 h-4" /> {{ $orderGroupId ? 'Opening payment...' : 'Placing order...' }}</span>
                 </x-storefront.ui.button>
+                @if ($guestOrderToken)
+                    <p class="text-center mt-3"><a href="{{ route('storefront.guest-order', $guestOrderToken) }}" class="text-sm font-medium text-navy-500 hover:text-accent">View your order</a></p>
+                @endif
                 <p class="text-xs text-muted text-center mt-3">Mobile Money or card via Paystack, or card via Stripe.</p>
             </x-storefront.ui.card>
         </div>

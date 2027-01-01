@@ -19,6 +19,14 @@
             $faqGroups = [
                 'Ordering & payment' => [
                     [
+                        'q' => 'Do I need an account to buy?',
+                        'a' => 'No. Enter your email, phone number and delivery address at checkout and pay. We email you a private link to your order, where you can follow it, pay the delivery cost and request a return. You can save a paid order to an account from the same page. You do need an account to bid in auctions or use coupons.',
+                    ],
+                    [
+                        'q' => 'I ordered as a guest but have not paid. What happens?',
+                        'a' => 'Open the link in your email and press Complete payment. If we have not received payment within '.config('group.guest_checkout.payment_hours').' hours, the order is cancelled and the items go back on sale.',
+                    ],
+                    [
                         'q' => 'Can I buy from multiple vendors in one order?',
                         'a' => 'Yes. Your cart can contain items from different vendors — at checkout we split them into a separate order per vendor, but you only pay once.',
                     ],
@@ -43,7 +51,7 @@
                     ],
                     [
                         'q' => 'How do I track my order?',
-                        'a' => 'Go to My Orders in your account to see the status and tracking details for every order, per vendor. Guests can use the order tracking page with an order number and email address.',
+                        'a' => 'Go to My Orders in your account to see the status and tracking details for every order, per vendor. If you checked out as a guest, open the private link in your order email, or use the order tracking page with your order number and email address.',
                         'link' => ['label' => 'Track an order', 'route' => 'storefront.track-order'],
                     ],
                     [
@@ -59,7 +67,7 @@
                 'Returns & refunds' => [
                     [
                         'q' => 'How do I cancel an order?',
-                        'a' => 'Free of charge from My Orders, any time before the vendor dispatches it. Once it shows as Dispatched it becomes a return instead.',
+                        'a' => 'Free of charge from My Orders, any time before the vendor dispatches it. If you checked out as a guest, contact us with your order number. Once it shows as Dispatched it becomes a return instead.',
                         'link' => ['label' => 'My Orders', 'route' => 'storefront.account.orders'],
                     ],
                     [

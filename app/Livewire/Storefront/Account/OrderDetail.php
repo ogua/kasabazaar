@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Storefront\Account;
 
+use App\Livewire\Storefront\Concerns\ChecksReturnEligibility;
 use App\Livewire\Storefront\Concerns\StartsPayment;
 use App\Services\Kasabazaar\CheckoutApi;
 use App\Services\Kasabazaar\KasabazaarApiException;
@@ -11,7 +12,7 @@ use Livewire\Component;
 
 class OrderDetail extends Component
 {
-    use StartsPayment;
+    use ChecksReturnEligibility, StartsPayment;
 
     public array $orderData = [];
 
@@ -96,19 +97,9 @@ class OrderDetail extends Component
         $this->redirect($checkout['authorization_url'], navigate: false);
     }
 
-    /**
-     * Whether the customer can still ask to return this order: delivered, inside the published
-     * return window, and no return already open. The backend enforces the same rules.
-     */
     public function canRequestReturn(): bool
     {
-        if (($this->orderData['status'] ?? null) !== 'delivered') {
-            return false;
-        }
-
-        $open = collect($this->orderData['returns'] ?? [])->contains(fn (array $r) => in_array($r['status'], ['requested', 'approved', 'received', 'inspected'], true));
-
-        return ! $open;
+        return $this->orderIsReturnable($this->orderData);
     }
 
     public function requestReturn(OrdersApi $ordersApi): void

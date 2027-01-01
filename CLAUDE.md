@@ -114,6 +114,19 @@ Both are **owned by the kasabazaar backend** — this repo stores neither.
   (`viewer.is_second_chance`); the auction page shows Buy now / No thanks. Vendors draft lots in the vendor portal
   (Catalog → Auctions) and submit them; staff approve or send them back in kasabazaar. Vendors never publish.
 
+## Guest checkout
+
+Shoppers can check out without an account. The backend owns the order (`marketplace/guest/*` through
+[GuestCheckoutApi](app/Services/Kasabazaar/GuestCheckoutApi.php)); the guest returns to it by a private link,
+`/guest-order/{token}` ([GuestOrder](app/Livewire/Storefront/GuestOrder.php)).
+
+- **The token is the credential.** Send it to the backend only in the `X-Guest-Order-Token` header, never log it, and
+  keep the `PrivateLinkPage` middleware on any page that has it in the URL.
+- [CheckoutCallback](app/Livewire/Storefront/CheckoutCallback.php) has no `auth`: a guest verify that returns 404
+  means the payment belongs to an account, and the shopper is sent to sign in and back.
+- `config('group.guest_checkout.payment_hours')` is published in the Terms and FAQ and must match the backend's
+  `ECOMMERCE_GUEST_ORDER_PAYMENT_HOURS`. Auctions and coupons still need an account.
+
 ## Discovery: search suggestions, compare, related products
 
 - **Search suggestions** — the header search is an Alpine `searchSuggest` component (resources/js/app.js) calling

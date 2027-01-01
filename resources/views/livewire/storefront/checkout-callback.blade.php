@@ -1,5 +1,5 @@
 <div class="max-w-lg mx-auto px-4 sm:px-6 py-20 text-center">
-    @if ($status === 'verifying')
+    @if (in_array($status, ['verifying', 'redirecting'], true))
         <div class="flex justify-center mb-5">
             <x-storefront.ui.spinner class="w-10 h-10 text-navy-900" />
         </div>
@@ -23,9 +23,20 @@
             </div>
         @endif
 
-        @if ($orderGroupId)
+        @if ($guestOrderToken)
+            <p class="text-sm text-muted mb-6">We have emailed you a private link to this order. Use it to follow your order and, for delivery, to pay the delivery cost once we confirm it.</p>
+            <x-storefront.ui.button href="{{ route('storefront.guest-order', $guestOrderToken) }}" variant="primary">View your order</x-storefront.ui.button>
+            <p class="text-sm text-muted mt-4">Want it in an account? You can save it from your order page.</p>
+        @elseif ($orderGroupId)
             <x-storefront.ui.button href="{{ route('storefront.account.orders') }}" variant="primary">View My Orders</x-storefront.ui.button>
         @endif
+    @elseif ($status === 'refunding')
+        <div class="flex items-center justify-center w-16 h-16 rounded-full bg-warning/10 text-warning mx-auto mb-5">
+            <x-storefront.icon name="exclamation-circle" class="w-8 h-8" />
+        </div>
+        <h1 class="font-display font-bold text-2xl text-navy-900 mb-2">Payment received too late</h1>
+        <p class="text-muted mb-6">This order was already cancelled and the items are no longer available. We will refund your payment. Contact us if you have a question about it.</p>
+        <x-storefront.ui.button href="{{ route('storefront.contact') }}" variant="primary">Contact support</x-storefront.ui.button>
     @elseif ($status === 'awaiting-stripe')
         <div wire:ignore id="stripe-payment-root" data-client-secret="{{ $stripeClientSecret }}" data-order-group-id="{{ $orderGroupId }}" class="text-left">
             <h1 class="font-display font-bold text-2xl text-navy-900 mb-5 text-center">Complete Your Payment</h1>
@@ -70,9 +81,13 @@
         <h1 class="font-display font-bold text-2xl text-navy-900 mb-2">Payment Failed</h1>
         <p class="text-muted mb-2">{{ $message }}</p>
         {{-- Checkout has already turned the cart into an order, so the retry lives on the order, not the cart. --}}
-        <p class="text-sm text-muted mb-6">Your order is saved under My Orders, where you can complete payment. If you were charged but still see this message, contact support before paying again.</p>
+        <p class="text-sm text-muted mb-6">@if (auth()->check() && ! $guestOrderToken) Your order is saved under My Orders, where you can complete payment. @else Your order is saved. Open the link we emailed to you to complete payment. @endif If you were charged but still see this message, contact support before paying again.</p>
         <div class="flex flex-wrap justify-center gap-3">
-            <x-storefront.ui.button href="{{ route('storefront.account.orders', ['status' => 'awaiting_payment']) }}" variant="accent">Complete payment</x-storefront.ui.button>
+            @if ($guestOrderToken)
+                <x-storefront.ui.button href="{{ route('storefront.guest-order', $guestOrderToken) }}" variant="accent">Complete payment</x-storefront.ui.button>
+            @elseif (auth()->check())
+                <x-storefront.ui.button href="{{ route('storefront.account.orders', ['status' => 'awaiting_payment']) }}" variant="accent">Complete payment</x-storefront.ui.button>
+            @endif
             <x-storefront.ui.button href="{{ route('storefront.contact') }}" variant="secondary">Contact support</x-storefront.ui.button>
         </div>
     @endif

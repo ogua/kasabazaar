@@ -136,7 +136,7 @@ return [
     */
 
     'legal' => [
-        'effective_date' => '13 October 2026',
+        'effective_date' => '1 January 2027',
         'governing_law' => 'the laws of the Republic of Ghana',
         'jurisdiction' => 'the courts of Ghana',
     ],
@@ -214,6 +214,22 @@ return [
 
     'auctions' => [
         'payment_window_hours' => (int) (env('AUCTION_PAYMENT_WINDOW_HOURS') ?: 48),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Guest checkout
+    |--------------------------------------------------------------------------
+    |
+    | Hours a guest has to pay before the order is cancelled. Published in the
+    | Terms, the FAQ and at checkout. The backend enforces the real limit
+    | (ECOMMERCE_GUEST_ORDER_PAYMENT_HOURS in the kasabazaar app) — keep the
+    | two in step.
+    |
+    */
+
+    'guest_checkout' => [
+        'payment_hours' => (int) (env('GUEST_ORDER_PAYMENT_HOURS') ?: 24),
     ],
 
 ];

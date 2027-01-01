@@ -81,6 +81,11 @@
                 keep them current — we rely on your phone number and address to deliver your orders.
             </p>
             <p>One person or business may hold one account. Accounts may not be sold or transferred.</p>
+            <p>
+                You can buy without an account. When you check out as a guest, we send a private link to your order to
+                the email address you give us. Anyone who has that link can see and manage the order, so keep it
+                private. If you later save the order to an account, the link stops working.
+            </p>
         </section>
 
         <section id="buying-on-the-marketplace">
@@ -95,6 +100,12 @@
                 Your cart may hold items from several vendors. At checkout we split them into one order per vendor,
                 but you pay once. Each order is then fulfilled, tracked, delivered and, if necessary, refunded
                 separately.
+            </p>
+            <p>
+                A guest order must be paid within
+                <strong>{{ config('group.guest_checkout.payment_hours') }} hours</strong>. After that we cancel it and
+                put the items back on sale. If your payment reaches us after the order was cancelled, we complete the
+                order if the items are still available, and refund you in full if they are not.
             </p>
             <p>
                 Product images are illustrative. Colours vary between screens, and packaging may change. Where a
@@ -163,7 +174,8 @@
             <h2>8. Returns, cancellations and refunds</h2>
             <p>
                 You may cancel an order at no cost any time before it is dispatched, from your
-                <a href="{{ route('storefront.account.orders') }}">order history</a>. After delivery, you have
+                <a href="{{ route('storefront.account.orders') }}">order history</a>, or by contacting us if you checked
+                out as a guest. After delivery, you have
                 <strong>{{ config('group.returns.window_days') }} days</strong> to request a return for an item that
                 is faulty, damaged, incomplete or materially different from its listing. Approved refunds are returned
                 to your original payment method within {{ config('group.returns.refund_days') }} days.

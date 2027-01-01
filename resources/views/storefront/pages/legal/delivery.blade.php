@@ -82,7 +82,7 @@
                 not added to your order total at checkout.
             </p>
             <ul>
-                <li>For <strong>Delivery</strong> and <strong>KASAROSE shipping</strong> orders you pay for the items first. We then tell you the delivery cost by SMS, email and in your account, and you pay it from your order page. <strong>You bear the delivery cost.</strong></li>
+                <li>For <strong>Delivery</strong> and <strong>KASAROSE shipping</strong> orders you pay for the items first. We then tell you the delivery cost by SMS, email and on your order page, and you pay it there. If you checked out as a guest, your order page is the private link we sent you. <strong>You bear the delivery cost.</strong></li>
                 <li>We only arrange delivery once the delivery cost is paid. Our delivery team then contacts you to agree how and when delivery will be made.</li>
                 <li><strong>Pickup</strong> has no delivery cost.</li>
                 <li>Orders containing items from several vendors may be split into more than one order, each with its own delivery cost where it is delivered.</li>
@@ -118,9 +118,10 @@
             <h2>5. Tracking your order</h2>
             <p>
                 Every order gets a status you can follow from
-                <a href="{{ route('storefront.account.orders') }}">My Orders</a>, or from the
-                <a href="{{ route('storefront.track-order') }}">order tracking page</a> using your order number and
-                email address if you checked out as a guest.
+                <a href="{{ route('storefront.account.orders') }}">My Orders</a>. If you checked out as a guest, use
+                the private link in your order email, or the
+                <a href="{{ route('storefront.track-order') }}">order tracking page</a> with your order number and
+                email address.
             </p>
             <p>
                 Statuses run: <strong>Order placed</strong> → <strong>Payment confirmed</strong> →
@@ -173,7 +174,8 @@
             <p>
                 Check your parcel on arrival. If something is damaged, missing or clearly not what you ordered, tell
                 us within <strong>48 hours</strong> of delivery through
-                <a href="{{ route('storefront.account.orders') }}">My Orders</a> or by writing to
+                <a href="{{ route('storefront.account.orders') }}">My Orders</a>, your private order link if you checked
+                out as a guest, or by writing to
                 <a href="mailto:{{ config('group.contact.email') }}">{{ config('group.contact.email') }}</a>. Photos
                 of the packaging and the item help us settle the claim quickly.
             </p>

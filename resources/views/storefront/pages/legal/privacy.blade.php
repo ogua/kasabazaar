@@ -67,6 +67,11 @@
                         <td>To create and secure your account and let you sign in</td>
                     </tr>
                     <tr>
+                        <td>Guest checkout data</td>
+                        <td>Name, email address, phone number and delivery address, given at checkout without creating an account</td>
+                        <td>To process and deliver your order, and to send you its private link and updates</td>
+                    </tr>
+                    <tr>
                         <td>Order data</td>
                         <td>Items ordered, prices, delivery address, order status, communications with a vendor</td>
                         <td>To process, deliver and support your orders</td>
@@ -173,7 +178,7 @@
             <h2>7. How long we keep your data</h2>
             <ul>
                 <li><strong>Account data</strong> — for as long as your account is open, then up to 12 months after closure in case you return.</li>
-                <li><strong>Order and payment records</strong> — six years from the end of the relevant financial year, to meet tax and accounting requirements.</li>
+                <li><strong>Order and payment records</strong>, including guest orders — six years from the end of the relevant financial year, to meet tax and accounting requirements.</li>
                 <li><strong>Vendor records</strong> — six years after the vendor relationship ends, for the same reason.</li>
                 <li><strong>Technical logs</strong> — 90 days, unless retained longer as part of a security investigation.</li>
                 <li><strong>Marketing preferences</strong> — until you withdraw consent, plus a suppression record so we do not accidentally email you again.</li>
@@ -193,7 +198,8 @@
             </ul>
             <p>
                 Most of this you can do yourself from your
-                <a href="{{ route('storefront.account.profile') }}">account profile</a>. For anything else, write to
+                <a href="{{ route('storefront.account.profile') }}">account profile</a>. For anything else, or if you
+                checked out as a guest, write to
                 <a href="mailto:{{ config('group.contact.privacy_email') }}">{{ config('group.contact.privacy_email') }}</a>.
                 We respond within 30 days and never charge for a first request.
             </p>

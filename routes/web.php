@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\SearchSuggestController;
 use App\Http\Controllers\SitemapController;
+use App\Http\Middleware\PrivateLinkPage;
 use App\Livewire\Storefront;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
@@ -17,6 +18,7 @@ Route::get('/robots.txt', function () {
         'Disallow: /account',
         'Disallow: /checkout',
         'Disallow: /cart',
+        'Disallow: /guest-order',
         'Disallow: /vendor-portal',
         '',
         'Sitemap: '.route('sitemap'),
@@ -46,8 +48,11 @@ Route::name('storefront.')->group(function () {
     Route::get('/auctions/{slug}/pay', Storefront\AuctionPayment::class)->name('auction.pay')->middleware('auth');
 
     Route::get('/cart', Storefront\CartPage::class)->name('cart');
-    Route::get('/checkout', Storefront\Checkout::class)->name('checkout')->middleware('auth');
-    Route::get('/checkout/callback', Storefront\CheckoutCallback::class)->name('checkout.callback')->middleware('auth');
+    Route::get('/checkout', Storefront\Checkout::class)->name('checkout');
+    Route::get('/checkout/callback', Storefront\CheckoutCallback::class)->name('checkout.callback');
+    // A guest's private order link, sent by email and SMS. The token is the credential.
+    Route::get('/guest-order/{token}', Storefront\GuestOrder::class)->name('guest-order')
+        ->where('token', '[A-Za-z0-9]+')->middleware(PrivateLinkPage::class);
     Route::get('/wishlist', Storefront\WishlistPage::class)->name('wishlist');
     Route::get('/compare', Storefront\ComparePage::class)->name('compare');
     // The order number can be in the path (/track-order/KMB-…) or the query
