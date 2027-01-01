@@ -188,7 +188,7 @@ class MembershipAndDeliveryTest extends TestCase
         $usa = $this->makeProduct($vendor, $customer, ['ships_from_usa' => true]);
         [$user, $address] = $this->cartWith([$local, $usa], $customer);
 
-        $options = app(DeliveryOptionsService::class)->optionsFor(EcommerceCart::where('user_id', $user->id)->first()->items, $address);
+        $options = app(DeliveryOptionsService::class)->optionsFor(EcommerceCart::where('user_id', $user->id)->first()->items);
         $byKey = collect($options['methods'])->keyBy('key');
 
         $this->assertSame(2, $options['total_items']);

@@ -42,7 +42,8 @@ class EcommerceInventoryService
     public function deductForOrder(EcommerceOrder $order, User $user): void
     {
         foreach ($order->items as $item) {
-            $product = EcommerceProduct::find($item->ecommerce_product_id);
+            // Locked: a plain read inside a transaction can return stock another buyer has already taken.
+            $product = EcommerceProduct::lockForUpdate()->find($item->ecommerce_product_id);
 
             if (! $product) {
                 continue;
@@ -69,7 +70,7 @@ class EcommerceInventoryService
     public function restoreForOrder(EcommerceOrder $order, User $user): void
     {
         foreach ($order->items as $item) {
-            $product = EcommerceProduct::withTrashed()->find($item->ecommerce_product_id);
+            $product = EcommerceProduct::withTrashed()->lockForUpdate()->find($item->ecommerce_product_id);
 
             if (! $product) {
                 continue;

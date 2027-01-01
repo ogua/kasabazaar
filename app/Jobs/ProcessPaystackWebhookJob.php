@@ -4,15 +4,17 @@ namespace App\Jobs;
 
 use App\Service\InvestmentPaymentService;
 use App\Service\InvestmentTransferService;
+use App\Services\DeliveryFeeService;
 use App\Services\EcommercePaymentService;
+use App\Services\MembershipService;
 use App\Services\ShipmentPaymentService;
 use Spatie\WebhookClient\Jobs\ProcessWebhookJob;
 
 /**
  * Processes a stored Paystack webhook call. Paystack sends every event for the
  * account to a single URL, so this routes each one to the part of the group that
- * started it: shipment payments, investment deposits, marketplace orders and
- * investment payout transfers. Every handler re-verifies with Paystack and is
+ * started it: shipment payments, investment deposits, marketplace orders, delivery
+ * costs, memberships and investment payout transfers. Every handler re-verifies with Paystack and is
  * idempotent, so a retried or duplicated event is harmless.
  */
 class ProcessPaystackWebhookJob extends ProcessWebhookJob
@@ -59,6 +61,8 @@ class ProcessPaystackWebhookJob extends ProcessWebhookJob
             'shipment_payment' => $shipmentPayments->verify($reference),
             'investment_deposit' => $investmentPayments->handlePaystackDepositEvent($event),
             'ecommerce_order_group' => $ecommercePayments->verifyAndRecordPaystack($reference),
+            DeliveryFeeService::PAYMENT_TYPE => app(DeliveryFeeService::class)->verifyPaystack($reference),
+            MembershipService::PAYMENT_TYPE => app(MembershipService::class)->verifyPaystack($reference),
             default => null,
         };
     }

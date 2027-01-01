@@ -82,7 +82,7 @@ class DeliveryOptionsService
      * @param  Collection<int, EcommerceCartItem>  $items
      * @return array<string, mixed>
      */
-    public function optionsFor(Collection $items, DeliveryAddress $address): array
+    public function optionsFor(Collection $items): array
     {
         $items->loadMissing('product.vendor');
 

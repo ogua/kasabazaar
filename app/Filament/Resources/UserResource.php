@@ -34,6 +34,8 @@ class UserResource extends Resource
     {
         return parent::getEloquentQuery()
         // ->where('role',"branch_personnel")
+            // Guest buyers are not accounts, and deleting one would delete its orders.
+            ->where('is_guest', false)
             ->orderBy('created_at', 'desc');
     }
 

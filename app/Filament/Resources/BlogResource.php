@@ -70,7 +70,7 @@ class BlogResource extends Resource
                     ->columnSpanFull(),
 
                 Forms\Components\Select::make('postedby')
-                    ->options(User::all()->pluck('name', 'id'))
+                    ->options(User::where('is_guest', false)->pluck('name', 'id'))
                     ->preload()
                     ->searchable(),
 

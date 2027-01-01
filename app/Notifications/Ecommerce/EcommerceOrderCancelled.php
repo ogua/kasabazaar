@@ -2,6 +2,7 @@
 
 namespace App\Notifications\Ecommerce;
 
+use App\Enums\EcommerceOrderPaymentStatus;
 use App\Models\EcommerceOrder;
 use App\Notifications\Concerns\RoutesTextToWhatsapp;
 use App\Notifications\Messages\WhatsappTemplateMessage;
@@ -18,6 +19,11 @@ class EcommerceOrderCancelled extends Notification implements ShouldQueue
 
     public function via(object $notifiable): array
     {
+        // As with EcommerceOrderPlaced: no texts to a guest's number until an order is paid.
+        if ($notifiable->is_guest && $this->order->payment_status !== EcommerceOrderPaymentStatus::Paid) {
+            return ['mail'];
+        }
+
         return ['database', 'mail', $this->textChannel($notifiable)];
     }
 

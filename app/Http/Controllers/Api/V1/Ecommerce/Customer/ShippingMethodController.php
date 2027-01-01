@@ -23,10 +23,10 @@ class ShippingMethodController extends CustomerBaseController
     {
         $request->validate(['address_id' => 'required|uuid']);
 
-        $address = DeliveryAddress::where('user_id', auth()->id())->findOrFail($request->address_id);
+        DeliveryAddress::where('user_id', auth()->id())->findOrFail($request->address_id);
         $cart = EcommerceCart::where('user_id', auth()->id())->with('items.product.vendor')->first();
 
-        return $this->success($this->deliveryOptions->optionsFor($cart?->items ?? collect(), $address));
+        return $this->success($this->deliveryOptions->optionsFor($cart?->items ?? collect()));
     }
 
     /**

@@ -22,6 +22,7 @@ use App\Models\User;
 use App\Models\Vendor;
 use App\Notifications\Ecommerce\EcommerceOrderPlaced;
 use App\Notifications\Ecommerce\VendorNewOrderReceived;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
 class EcommerceOrderService
@@ -60,6 +61,33 @@ class EcommerceOrderService
             return $existingGroup->load(['orders.items', 'orders.deliveryDetail', 'orders.statusHistory', 'orders.vendor']);
         }
 
+        return $this->retryOnNumberClash(fn () => $this->placeOrder($user, $cart, $address, $notes, $localMethod, $pickupStationId));
+    }
+
+    /**
+     * Order numbers follow the day's highest, so two checkouts at the same moment can pick
+     * the same one and the second insert fails. Run it again with a fresh number. Must wrap
+     * the outermost transaction: inside one, the number would be read from the same snapshot.
+     *
+     * @template T
+     *
+     * @param  \Closure(): T  $callback
+     * @return T
+     */
+    public function retryOnNumberClash(\Closure $callback): mixed
+    {
+        return retry(5, $callback, 50, fn (\Throwable $e) => $e instanceof UniqueConstraintViolationException
+            && str_contains($e->getMessage(), 'number'));
+    }
+
+    /**
+     * Turn a cart into an order group: one order per vendor and delivery method, stock taken,
+     * cart emptied. Shared by signed-in checkout and guest checkout.
+     *
+     * @param  array<string, mixed>  $groupAttributes  Extra columns for the order group (guest access).
+     */
+    public function placeOrder(User $user, EcommerceCart $cart, DeliveryAddress $address, string $notes, DeliveryMethod $localMethod, ?string $pickupStationId, array $groupAttributes = []): EcommerceOrderGroup
+    {
         foreach ($cart->items as $item) {
             $product = EcommerceProduct::find($item->ecommerce_product_id);
 
@@ -81,7 +109,7 @@ class EcommerceOrderService
         $rateLog = ExchangeRateLog::latest('created_at')->first();
         $rate = $rateLog?->rate ?? 1;
 
-        return DB::transaction(function () use ($user, $cart, $address, $notes, $rate, $localMethod, $pickupStationId) {
+        return DB::transaction(function () use ($user, $cart, $address, $notes, $rate, $localMethod, $pickupStationId, $groupAttributes) {
             // One order per vendor and per delivery method: USA items travel with KASAROSE, the rest by the buyer's local choice.
             $itemsByVendor = $cart->items->groupBy(fn ($item) => $item->product->vendor_id.'|'.$this->deliveryOptions->methodFor($item, $localMethod)->value);
             $cartSubtotal = $cart->items->sum(fn ($item) => (float) $item->price_ghs * $item->quantity);
@@ -100,6 +128,7 @@ class EcommerceOrderService
                 'payment_status' => EcommerceOrderPaymentStatus::Pending->value,
                 'coupon_code' => $coupon?->code,
                 'notes' => $notes,
+                ...$groupAttributes,
             ]);
 
             $totals = ['subtotal' => 0, 'shipping' => 0, 'tax' => 0, 'discount' => 0, 'total' => 0];
@@ -139,7 +168,12 @@ class EcommerceOrderService
                 ]);
 
                 $user->notify(new EcommerceOrderPlaced($order));
-                $vendor->user?->notify(new VendorNewOrderReceived($order));
+
+                // Anyone can place a guest order, so the vendor only hears about it once it
+                // is paid for (EcommercePaymentService::markPaid()).
+                if (! $user->is_guest) {
+                    $vendor->user?->notify(new VendorNewOrderReceived($order));
+                }
             }
 
             $group->update([

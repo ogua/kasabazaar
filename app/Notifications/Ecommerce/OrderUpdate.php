@@ -34,7 +34,7 @@ class OrderUpdate extends Notification implements ShouldQueue
             ->subject("{$this->title} — {$this->order->order_number}")
             ->greeting("Hi {$notifiable->name},")
             ->line($this->body)
-            ->action('View your order', $this->orderUrl());
+            ->action('View your order', $this->order->customerUrl());
     }
 
     public function toSms(object $notifiable): string
@@ -51,13 +51,5 @@ class OrderUpdate extends Notification implements ShouldQueue
             'order_id' => $this->order->id,
             'order_number' => $this->order->order_number,
         ];
-    }
-
-    private function orderUrl(): string
-    {
-        $callback = parse_url((string) config('ecommerce.checkout_callback_urls.web'));
-        $base = isset($callback['host']) ? ($callback['scheme'] ?? 'https').'://'.$callback['host'] : config('app.frontend_url');
-
-        return rtrim($base, '/').'/account/orders/'.$this->order->id;
     }
 }

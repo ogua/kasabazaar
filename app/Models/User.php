@@ -81,7 +81,22 @@ class User extends Authenticatable implements FilamentUser, HasTenants
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'status' => UserStatus::class,
+            'is_guest' => 'boolean',
         ];
+    }
+
+    /**
+     * The address this person actually reads. A guest buyer's `email` is a unique
+     * placeholder (so it never collides with a real account); theirs is `guest_email`.
+     */
+    public function contactEmail(): ?string
+    {
+        return $this->guest_email ?: $this->email;
+    }
+
+    public function routeNotificationForMail(mixed $notification = null): ?string
+    {
+        return $this->contactEmail();
     }
 
     public function branches(): BelongsToMany

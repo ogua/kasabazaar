@@ -50,6 +50,10 @@ class EcommerceOrderPaymentConfirmed extends Notification implements ShouldQueue
 
     private function trackingUrl(): string
     {
+        if ($this->order->orderGroup?->isGuest()) {
+            return $this->order->customerUrl();
+        }
+
         return rtrim(config('app.frontend_url'), '/').'/track-order/'.rawurlencode($this->order->order_number);
     }
 

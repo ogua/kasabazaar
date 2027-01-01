@@ -120,7 +120,8 @@ class EcommerceOrderDetailResource extends JsonResource
             'user' => $this->whenLoaded('user', fn () => [
                 'id' => $this->user->id,
                 'name' => $this->user->name,
-                'email' => $this->user->email,
+                'email' => $this->user->contactEmail(),
+                'is_guest' => (bool) $this->user->is_guest,
             ]),
         ];
     }

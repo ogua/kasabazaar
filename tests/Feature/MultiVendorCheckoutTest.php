@@ -236,7 +236,7 @@ class MultiVendorCheckoutTest extends TestCase
         $paymentService = app(EcommercePaymentService::class);
         $markPaid = new \ReflectionMethod($paymentService, 'markPaid');
         $markPaid->setAccessible(true);
-        $markPaid->invoke($paymentService, $group, 'paystack', 'TEST-REF-'.uniqid());
+        $markPaid->invoke($paymentService, $group, 'paystack', 'TEST-REF-'.uniqid(), (int) round($totalGhs * 100), 'GHS');
 
         $wallet = $vendor->wallet()->firstOrFail();
         $expectedVendorAmount = round($totalGhs * 0.90, 2);

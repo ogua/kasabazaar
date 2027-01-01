@@ -23,7 +23,7 @@ class VendorOrderController extends VendorBaseController
     public function index(Request $request): JsonResponse
     {
         $query = EcommerceOrder::where('vendor_id', $this->vendorId())
-            ->with('user:id,name,email')
+            ->with('user:id,name,email,phone,is_guest,guest_email')
             ->withCount('items');
 
         if ($request->filled('status')) {

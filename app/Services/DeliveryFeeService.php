@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Notifications\Ecommerce\DeliveryFeePaid;
 use App\Notifications\Ecommerce\DeliveryFeeQuoted;
 use App\Notifications\Ecommerce\DeliveryPlanned;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 
 /**
@@ -99,7 +100,7 @@ class DeliveryFeeService
 
         $response = Http::withToken(config('services.paystack.secret_key'))
             ->post(config('services.paystack.payment_url').'/transaction/initialize', [
-                'email' => $user->email,
+                'email' => $user->contactEmail(),
                 'amount' => (int) round((float) $order->delivery_fee_ghs * 100),
                 'currency' => 'GHS',
                 'callback_url' => $callback,
@@ -136,7 +137,7 @@ class DeliveryFeeService
 
         $order = EcommerceOrder::findOrFail($response->json('data.metadata.order_id'));
 
-        if ((int) $response->json('data.amount') < (int) round((float) $order->delivery_fee_ghs * 100)) {
+        if ($response->json('data.currency', 'GHS') !== 'GHS' || (int) $response->json('data.amount') < (int) round((float) $order->delivery_fee_ghs * 100)) {
             throw new \RuntimeException('The amount paid does not match the delivery cost.');
         }
 
@@ -145,11 +146,20 @@ class DeliveryFeeService
 
     public function markPaid(EcommerceOrder $order): EcommerceOrder
     {
-        if ($order->delivery_fee_status === self::PAID) {
+        // The redirect and the webhook can land together: only the first one acts.
+        $recorded = DB::transaction(function () use ($order): bool {
+            $locked = EcommerceOrder::lockForUpdate()->findOrFail($order->id);
+
+            return $locked->delivery_fee_status !== self::PAID
+                && $locked->update(['delivery_fee_status' => self::PAID, 'delivery_fee_paid_at' => now()]);
+        });
+
+        $order->refresh();
+
+        if (! $recorded) {
             return $order;
         }
 
-        $order->update(['delivery_fee_status' => self::PAID, 'delivery_fee_paid_at' => now()]);
         $this->history($order, 'Delivery cost paid by the customer. The delivery team will contact them to plan delivery.', $order->user);
 
         $order->user->notify(new DeliveryFeePaid($order->fresh(['deliveryDetail'])));

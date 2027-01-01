@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Str;
 
 class EcommerceOrder extends Model
 {
@@ -45,19 +46,56 @@ class EcommerceOrder extends Model
                 $order->order_number = self::generateOrderNumber();
             }
         });
+
+        // Whoever cancels it (customer, staff panel, staff app, expiry), an order cancelled
+        // before payment must stop counting towards what its purchase still owes.
+        static::updated(function (self $order) {
+            if (! $order->wasChanged('status') || $order->status !== EcommerceOrderStatus::Cancelled) {
+                return;
+            }
+
+            $group = $order->orderGroup()->first();
+
+            if ($group?->payment_status === EcommerceOrderPaymentStatus::Pending) {
+                $group->recalculateTotals();
+            }
+        });
     }
 
     public static function generateOrderNumber(): string
     {
-        $date = now()->format('Ymd');
-        $count = self::whereDate('created_at', now())->withTrashed()->count() + 1;
+        $prefix = 'KMB-'.now()->format('Ymd').'-';
 
-        return sprintf('KMB-%s-%04d', $date, $count);
+        // The highest number used, not a count: a count falls behind for the rest of the day
+        // once one of today's orders is permanently deleted, and every checkout then clashes.
+        $last = self::withTrashed()
+            ->where('order_number', 'like', $prefix.'%')
+            ->orderByRaw('LENGTH(order_number) DESC')
+            ->orderByDesc('order_number')
+            ->value('order_number');
+
+        return $prefix.sprintf('%04d', (int) Str::afterLast((string) $last, '-') + 1);
     }
 
     public function scopeForCustomer(Builder $query, string $userId): Builder
     {
         return $query->where('user_id', $userId);
+    }
+
+    /**
+     * Where the customer manages this order on the storefront: the private link for a
+     * guest, the order page in their account for everyone else.
+     */
+    public function customerUrl(): string
+    {
+        $callback = parse_url((string) config('ecommerce.checkout_callback_urls.web'));
+        $base = isset($callback['host'])
+            ? ($callback['scheme'] ?? 'https').'://'.$callback['host'].(isset($callback['port']) ? ':'.$callback['port'] : '')
+            : (string) config('app.frontend_url');
+
+        $token = $this->orderGroup?->guest_access_token;
+
+        return rtrim($base, '/').($token ? '/guest-order/'.$token : '/account/orders/'.$this->id);
     }
 
     public function user(): BelongsTo

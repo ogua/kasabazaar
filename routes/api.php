@@ -467,6 +467,22 @@ Route::prefix('v1')->group(function () {
             Route::middleware('throttle:10,1')->post('track-order', [EcommerceCustomer\PublicOrderTrackingController::class, 'track']);
         });
 
+        // Guest checkout — no account. The cart is keyed by X-Guest-Session-Id; once placed, the
+        // order is reached with the secret in X-Guest-Order-Token (a header, so it never lands
+        // in URLs or the audit trail). Every storefront visitor arrives from one server IP, so
+        // these limits are only a ceiling: kmarket applies the per-shopper ones.
+        Route::prefix('guest')->middleware('throttle:120,1,guest-checkout')->group(function () {
+            Route::get('delivery-options', [EcommerceCustomer\GuestCheckoutController::class, 'deliveryOptions']);
+            Route::post('checkout', [EcommerceCustomer\GuestCheckoutController::class, 'checkout']);
+            Route::get('order', [EcommerceCustomer\GuestCheckoutController::class, 'show']);
+            Route::post('order/pay', [EcommerceCustomer\GuestCheckoutController::class, 'pay']);
+            Route::post('order/{id}/delivery-fee/pay', [EcommerceCustomer\GuestCheckoutController::class, 'payDeliveryFee']);
+            Route::post('order/{id}/returns', [EcommerceCustomer\GuestCheckoutController::class, 'requestReturn']);
+            Route::post('payments/verify/paystack', [EcommerceCustomer\GuestCheckoutController::class, 'verifyPaystack']);
+            Route::post('payments/verify/stripe', [EcommerceCustomer\GuestCheckoutController::class, 'verifyStripe']);
+            Route::middleware(['auth:sanctum', 'active', 'customer'])->post('order/claim', [EcommerceCustomer\GuestCheckoutController::class, 'claim']);
+        });
+
         // Customer marketplace — genuinely requires login (checkout/orders/payments)
         Route::middleware(['auth:sanctum', 'active', 'customer'])->group(function () {
             Route::apiResource('addresses', EcommerceCustomer\DeliveryAddressController::class);

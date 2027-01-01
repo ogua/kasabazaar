@@ -22,6 +22,14 @@ Schedule::command('app:cleanup-expired-ecommerce-carts')
     ->withoutOverlapping()
     ->runInBackground();
 
+// Release the stock held by guest orders nobody paid for.
+Schedule::command('app:expire-unpaid-guest-orders')
+    ->hourly()
+    ->withoutOverlapping()
+    ->onFailure(function () {
+        logger()->error('Scheduled app:expire-unpaid-guest-orders command failed.');
+    });
+
 // Fetch latest USD → GHS exchange rate from open.er-api.com daily. Cedi checkouts for
 // shipment balances are converted at this rate. The free-tier API resets at ~00:02 UTC;
 // run at 00:05 UTC to get fresh data.

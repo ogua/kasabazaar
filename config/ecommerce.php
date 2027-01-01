@@ -49,6 +49,13 @@ return [
     'auction_max_payment_defaults' => (int) env('ECOMMERCE_AUCTION_MAX_PAYMENT_DEFAULTS', 2),
 
     /*
+     * Hours a guest has to pay before the order is cancelled and its stock released
+     * (app:expire-unpaid-guest-orders). Published on the storefront (config/group.php
+     * there) — keep them in step. Orders from account holders do not expire.
+     */
+    'guest_order_payment_hours' => (int) env('ECOMMERCE_GUEST_ORDER_PAYMENT_HOURS', 24),
+
+    /*
      * Days after delivery within which a customer can request a return. Published in
      * the Returns policy on the storefront (config/group.php there) — keep them in step.
      */

@@ -29,6 +29,7 @@ class EcommercePaymentController extends CustomerBaseController
             ->findOrFail($data['order_group_id']);
 
         abort_unless($group->payment_status === EcommerceOrderPaymentStatus::Pending, 422, 'This order has already been paid or is not ready for payment.');
+        abort_unless((float) $group->total_ghs > 0, 422, 'Every order in this purchase was cancelled, so there is nothing to pay.');
 
         $country = $group->orders->first()?->deliveryDetail?->country ?? 'Ghana';
         $gateway = $this->paymentService->getGateway($country);

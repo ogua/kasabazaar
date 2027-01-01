@@ -37,13 +37,13 @@ class DeliveryFeeQuoted extends Notification implements ShouldQueue
         }
 
         return $message
-            ->action('Pay delivery cost', $this->orderUrl())
+            ->action('Pay delivery cost', $this->order->customerUrl())
             ->line('Once it is paid, our delivery team will contact you to plan the delivery.');
     }
 
     public function toSms(object $notifiable): string
     {
-        return "Order {$this->order->order_number}: delivery cost is GHS ".number_format((float) $this->order->delivery_fee_ghs, 2).". Please pay it to arrange delivery: {$this->orderUrl()}";
+        return "Order {$this->order->order_number}: delivery cost is GHS ".number_format((float) $this->order->delivery_fee_ghs, 2).". Please pay it to arrange delivery: {$this->order->customerUrl()}";
     }
 
     public function toDatabase(object $notifiable): array
@@ -56,13 +56,5 @@ class DeliveryFeeQuoted extends Notification implements ShouldQueue
             'order_number' => $this->order->order_number,
             'delivery_fee_ghs' => $this->order->delivery_fee_ghs,
         ];
-    }
-
-    private function orderUrl(): string
-    {
-        $callback = parse_url((string) config('ecommerce.checkout_callback_urls.web'));
-        $base = isset($callback['host']) ? ($callback['scheme'] ?? 'https').'://'.$callback['host'] : config('app.frontend_url');
-
-        return rtrim($base, '/').'/account/orders/'.$this->order->id;
     }
 }

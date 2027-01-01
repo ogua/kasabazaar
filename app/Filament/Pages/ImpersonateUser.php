@@ -33,7 +33,7 @@ class ImpersonateUser extends Page implements HasTable
     public function table(Table $table): Table
     {
         return $table
-            ->query(fn (): Builder => User::query()->where('id', '!=', auth()->id()))
+            ->query(fn (): Builder => User::query()->where('id', '!=', auth()->id())->where('is_guest', false))
             ->columns([
                 Tables\Columns\TextColumn::make('name')->searchable(),
                 Tables\Columns\TextColumn::make('email')->searchable(),

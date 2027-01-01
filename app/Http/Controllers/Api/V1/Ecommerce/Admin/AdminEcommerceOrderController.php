@@ -34,7 +34,7 @@ class AdminEcommerceOrderController extends BaseApiController
         $branchId = $this->resolveBranch($request);
 
         $query = EcommerceOrder::where('branch_id', $branchId)
-            ->with('user:id,name,email')
+            ->with('user:id,name,email,phone,is_guest,guest_email')
             ->withCount('items');
 
         if ($request->filled('status')) {

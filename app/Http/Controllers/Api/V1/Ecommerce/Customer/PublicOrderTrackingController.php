@@ -18,7 +18,7 @@ class PublicOrderTrackingController extends BaseApiController
         ]);
 
         $order = EcommerceOrder::where('order_number', $data['order_number'])
-            ->with(['deliveryDetail', 'user:id,name,email,phone', 'statusHistory', 'shipment.trackingLogs'])
+            ->with(['deliveryDetail', 'user:id,name,email,phone,guest_email', 'statusHistory', 'shipment.trackingLogs'])
             ->withCount('items')
             ->first();
 
@@ -39,7 +39,7 @@ class PublicOrderTrackingController extends BaseApiController
             $order->deliveryDetail?->alternative_phone,
             $order->deliveryDetail?->email,
             $order->user?->phone,
-            $order->user?->email,
+            $order->user?->contactEmail(),
         ]);
 
         foreach ($candidates as $candidate) {

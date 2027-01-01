@@ -107,7 +107,13 @@ class EcommerceOrderResource extends Resource
                             ->color('info')
                             ->copyable(),
                         Infolists\Components\TextEntry::make('user.name')
-                            ->label('Customer'),
+                            ->label('Customer')
+                            ->helperText(fn (EcommerceOrder $record) => $record->user?->is_guest ? 'Guest checkout (no account)' : null),
+                        Infolists\Components\TextEntry::make('customer_email')
+                            ->label('Email')
+                            ->state(fn (EcommerceOrder $record) => $record->user?->contactEmail())
+                            ->placeholder('—')
+                            ->copyable(),
                         Infolists\Components\TextEntry::make('status')
                             ->badge(),
                         Infolists\Components\TextEntry::make('payment_status')
@@ -261,7 +267,8 @@ class EcommerceOrderResource extends Resource
                     ->copyable(),
                 Tables\Columns\TextColumn::make('user.name')
                     ->label('Customer')
-                    ->searchable(),
+                    ->description(fn (EcommerceOrder $record) => $record->user?->is_guest ? 'Guest' : null)
+                    ->searchable(['name', 'guest_email']),
                 Tables\Columns\TextColumn::make('status')
                     ->badge(),
                 Tables\Columns\TextColumn::make('payment_status')

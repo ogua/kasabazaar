@@ -18,11 +18,26 @@ class EcommerceOrderPlaced extends Notification implements ShouldQueue
 
     public function via(object $notifiable): array
     {
-        return ['database', 'mail', $this->textChannel($notifiable)];
+        // Nobody has proved a guest's phone number is theirs, so an unpaid guest order is
+        // announced by email only. Texts start once it is paid.
+        return $notifiable->is_guest ? ['mail'] : ['database', 'mail', $this->textChannel($notifiable)];
     }
 
     public function toMail(object $notifiable): MailMessage
     {
+        if ($notifiable->is_guest) {
+            $hours = (int) config('ecommerce.guest_order_payment_hours');
+
+            return (new MailMessage)
+                ->subject("Complete your order — {$this->order->order_number}")
+                ->greeting("Hi {$notifiable->name},")
+                ->line("Order {$this->order->order_number} is reserved for you. Total: GHS {$this->order->total_ghs}.")
+                ->line("If you have not paid yet, please pay within {$hours} hours. After that the order is cancelled and the items go back on sale.")
+                ->action('View or pay for your order', $this->order->customerUrl())
+                ->line('This link is private to you. Keep this email: it is how you follow your order, pay any delivery cost and ask for a return.')
+                ->line('If you did not place this order, you can ignore this email.');
+        }
+
         return (new MailMessage)
             ->subject("Order Placed — {$this->order->order_number}")
             ->greeting("Hi {$notifiable->name},")
